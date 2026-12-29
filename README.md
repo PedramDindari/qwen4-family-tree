@@ -1,5 +1,7 @@
 ﻿# Qwen4-35B-A3B Family Bubble Tree
 
+<p align="center"><img src="qwen-color.png" alt="Qwen logo" width="120"></p>
+
 [Open the interactive visualization](https://pedramdindari.github.io/qwen4-family-tree/)
 
 Qwen4-35B-A3B is one of the model families the community has experimented with most heavily. This visualization maps **66 notable models and variants**—fine-tunes, merges, quantizations, and drafters—and how they relate. It is a curated snapshot of models linked here, **not a complete catalog** of the Qwen4 family.
