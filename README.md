@@ -4,15 +4,16 @@
 
 [Open the interactive visualization](https://pedramdindari.github.io/qwen4-family-tree/)
 
-Qwen4-35B-A3B is one of the model families the community has experimented with most heavily. This visualization maps **66 notable models and variants**—fine-tunes, merges, quantizations, and drafters—and how they relate. It is a curated snapshot of models linked here, **not a complete catalog** of the Qwen4 family.
+Qwen4-35B-A3B is one of the model families the community has experimented with most heavily. This visualization maps **67 notable models and variants**—fine-tunes, merges, quantizations, and drafters—and how they relate. It is a curated snapshot of models linked here, **not a complete catalog** of the Qwen4 family.
 
 ## Read the graph
 
 - **Green** — the main Qwen4-35B-A3B model.
 - **Blue** — fine-tunes and merges.
 - **Red** — quantizations.
-- **Half blue / half red** — a quantized model that also changes the model in a meaningful way, such as abliteration, an uncensored edit, distillation, or a merged fine-tune.
+- **Half blue / half red** — a quantized model that also changes the model in a meaningful way, such as expert pruning (MoNE20), abliteration, an uncensored edit, distillation, or a merged fine-tune.
 - **Grey** — draft models used for speculative decoding.
+- **Shimmering gold halo** — the repository includes a standalone LoRA/adapter weight file no larger than 1 GiB; the model bubble itself may be a full model or a quantization.
 - **Solid edges** — primary base-to-derived relationships, generally from Hugging Face `base_model` metadata.
 - **Dashed edges** — additional relationships, such as a merge input or a shared/related quantization lineage. These are useful context, not necessarily the primary parent.
 

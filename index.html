@@ -27,18 +27,92 @@
   .bubble { cursor: pointer; }
   .label-pill { pointer-events: none; opacity: 0; transition: opacity .18s ease; }
   .label-pill.visible { opacity: 1; }
+  .lora-halo { fill: none; stroke: #ffe7a3; stroke-width: 2.4px; opacity: .72;
+    filter: url(#lora-halo-glow); animation: lora-shimmer 2.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .lora-halo, .lora-swatch { animation: none; } }
   #header { position: fixed; top: 18px; left: 22px; z-index: 10; pointer-events: none; }
   h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: .01em; }
   .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-  #legend { position: fixed; bottom: 18px; left: 22px; z-index: 10; display: flex; flex-wrap: wrap;
-    gap: 14px; align-items: center; padding: 10px 14px; border: 1px solid var(--border);
-    border-radius: 12px; background: var(--panel); backdrop-filter: blur(10px); font-size: 12px; }
+  #footer { position: fixed; left: 22px; right: 22px; bottom: 18px; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; pointer-events: none; }
+  #legend { position: relative; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel); backdrop-filter: blur(10px); font-size: 12px; }
+  .legend-main { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; min-width: 0; }
   .leg { display: flex; align-items: center; gap: 7px; color: #cfd9e6; }
   .dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+  .lora-swatch { width: 12px; height: 12px; flex: 0 0 12px; border: 2px solid #ffe7a3; border-radius: 50%;
+    box-shadow: 0 0 7px 2px rgba(255, 215, 120, 0.75); animation: lora-shimmer 2.4s ease-in-out infinite; }
+  @keyframes lora-shimmer { 0%, 100% { opacity: .58; } 50% { opacity: 1; } }
   .sep { width: 1px; height: 18px; background: var(--border); }
   .hint { color: var(--muted); font-size: 11px; }
-  #note { position: fixed; bottom: 18px; right: 22px; z-index: 10; max-width: 360px; font-size: 11px;
-    line-height: 1.45; color: var(--muted); text-align: right; pointer-events: none; }
+  #note { position: relative; flex: 0 1 360px; max-width: 360px; font-size: 11px;
+    line-height: 1.45; color: var(--muted); text-align: right; pointer-events: none; overflow-wrap: anywhere; }
+  /* Mid-horizontal: one footer panel split 60/40 between legend and note. */
+  @media (min-aspect-ratio: 5 / 4) and (max-aspect-ratio: 8 / 5) {
+    #footer {
+      left: 12px; right: 12px; bottom: 12px; gap: 0; align-items: stretch;
+      padding: 9px 11px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--panel); backdrop-filter: blur(10px);
+    }
+    #legend {
+      flex: 0 0 60%; max-width: 60%; padding: 0; border: 0; border-radius: 0;
+      background: none; backdrop-filter: none; font-size: 11px;
+    }
+    .legend-main { gap: 8px 12px; align-content: center; }
+    #note {
+      flex: 0 0 40%; max-width: none; min-width: 0; padding: 2px 0 2px 12px;
+      border-left: 1px solid var(--border); font-size: 11px; line-height: 1.35;
+      text-align: left; overflow-wrap: anywhere;
+    }
+    .hint { min-width: 0; font-size: 10px; overflow-wrap: anywhere; }
+    .sep { display: none; }
+  }
+  /* Near-square: one panel, with the note on its own full-width line below. */
+  @media (min-aspect-ratio: 9 / 10) and (max-aspect-ratio: 5 / 4) {
+    #footer {
+      left: 12px; right: 12px; bottom: 12px; flex-direction: column; align-items: stretch;
+      gap: 8px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--panel); backdrop-filter: blur(10px);
+    }
+    #legend { width: 100%; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; font-size: 11px; }
+    .legend-main { gap: 8px 12px; }
+    #note {
+      flex: 0 0 auto; max-width: none; width: 100%; padding: 8px 0 0;
+      border-top: 1px solid var(--border); font-size: 11px; line-height: 1.35;
+      text-align: left; overflow-wrap: anywhere;
+    }
+    .hint { font-size: 10px; }
+    .sep { display: none; }
+  }
+  /* Portrait: the note remains its own bubble above the legend, outside the graph. */
+  @media (max-aspect-ratio: 9 / 10) {
+    #header { top: 12px; left: 14px; right: 14px; }
+    h1 { font-size: clamp(15px, 4vw, 17px); }
+    .sub { font-size: 11px; }
+    #footer {
+      left: 12px; right: 12px; bottom: 12px; flex-direction: column-reverse;
+      align-items: stretch; gap: 8px; max-height: 184px;
+    }
+    #legend {
+      width: 100%; max-height: 70px; overflow-y: auto; gap: 8px 12px;
+      padding: 9px 11px; font-size: 11px;
+    }
+    .legend-main { gap: 8px 12px; }
+    #note {
+      flex: 0 0 auto; align-self: center; width: 100%; max-width: 560px; max-height: 96px;
+      overflow-y: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--panel); backdrop-filter: blur(10px);
+      font-size: clamp(10px, 2.8vw, 12px); line-height: 1.35; text-align: left;
+    }
+    .hint { font-size: 10px; }
+    .sep { display: none; }
+  }
+  @media (max-height: 620px) and (max-aspect-ratio: 9 / 10) {
+    #footer { max-height: 152px; }
+    #note { max-height: 76px; padding: 6px 8px; font-size: 10px; }
+    #legend { max-height: 60px; }
+  }
 </style>
 </head>
 <body>
@@ -46,20 +120,24 @@
 
 <div id="header">
   <h1>Qwen4-35B-A3B Family Tree</h1>
-  <p class="sub">66 models · bubble radius ∝ log(1 + connections) · hover to reveal a name</p>
+  <p class="sub">67 models · bubble radius ∝ log(1 + connections) · hover to reveal a name</p>
 </div>
 
-<div id="legend">
-  <div class="leg"><span class="dot" style="background:var(--main);color:var(--main)"></span>Main</div>
-  <div class="leg"><span class="dot" style="background:var(--finetune);color:var(--finetune)"></span>Fine-tune / merge</div>
-  <div class="leg"><span class="dot" style="background:linear-gradient(90deg,var(--finetune) 50%,var(--quant) 50%);color:#a07ab0"></span>Modified quant</div>
-  <div class="leg"><span class="dot" style="background:var(--quant);color:var(--quant)"></span>Quantization</div>
-  <div class="leg"><span class="dot" style="background:var(--drafter);color:var(--drafter)"></span>Drafter</div>
-  <div class="sep"></div>
-  <div class="hint">hover to grow · drag to move · click to open on Hugging Face · dashed = secondary lineage · <span id="crossings">crossings 0</span></div>
+<div id="footer">
+  <div id="legend">
+    <div class="legend-main">
+      <div class="leg"><span class="dot" style="background:var(--main);color:var(--main)"></span>Main</div>
+      <div class="leg"><span class="dot" style="background:var(--finetune);color:var(--finetune)"></span>Fine-tune / merge</div>
+      <div class="leg"><span class="dot" style="background:linear-gradient(90deg,var(--finetune) 50%,var(--quant) 50%);color:#a07ab0"></span>Modified quant</div>
+      <div class="leg"><span class="dot" style="background:var(--quant);color:var(--quant)"></span>Quantization</div>
+      <div class="leg"><span class="dot" style="background:var(--drafter);color:var(--drafter)"></span>Drafter</div>
+      <div class="leg"><span class="lora-swatch"></span>Standalone LoRA ≤1 GiB</div>
+      <div class="sep"></div>
+      <div class="hint">hover to grow · drag to move · click to open on Hugging Face · dashed = secondary lineage · <span id="crossings">crossings 0</span></div>
+    </div>
+  </div>
+  <div id="note">Lineage from Hugging Face model cards and <code>base_model</code> tags. Dashed edges show secondary relationships. Live layout loss reduces edge crossings and lines through unrelated bubbles. Uni-Merge also merges 6 models outside this list.</div>
 </div>
-
-<div id="note">Lineage from Hugging Face base_model tags &amp; model cards. A live loss (edge crossings + lines through unrelated bubbles) untangles the tree after hover/drag. Uni-Merge also merges 6 specialists outside this link set.</div>
 
 <script>
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -71,17 +149,17 @@ const NODES = [
   { id: "tencent/Qwen4-35B-A3B-DSpine2-b8", type: "drafter" },
   { id: "RedHatAI/Qwen4-35B-A3B-speculator.dflash2", type: "drafter" },
   { id: "sergiogmn/Qwen4-35B-A3B-Cyber", type: "finetune" },
-  { id: "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", type: "quant",
+  { id: "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", type: "quant", hasLora: true,
     note: "some builds use ISTA-DASLab GSQ-RCO quants" },
-  { id: "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF", type: "quantmod",
+  { id: "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF", type: "quantmod", hasLora: true,
     note: "Heretic uncensored edit + GGUF quant" },
-  { id: "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", type: "quantmod",
+  { id: "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", type: "quantmod", hasLora: true,
     note: "Heretic abliteration + includes V2 dense-only LoRA" },
-  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF", type: "quantmod",
+  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF", type: "quantmod", hasLora: true,
     note: "uncensored edit + GGUF quant" },
   { id: "ukisai/Swift-Qwen4-35B-A3B", type: "finetune" },
   { id: "QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF", type: "quant" },
-  { id: "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF", type: "quantmod",
+  { id: "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF", type: "quantmod", hasLora: true,
     note: "Heretic uncensored edit of Swift + GGUF quant" },
   { id: "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", type: "quantmod",
     note: "abliterated GGUF + ukisai-Swift/ GSQ-RCO + patch-unsloth/" },
@@ -96,7 +174,7 @@ const NODES = [
   { id: "nokeepai/Qwen4-35B-A3B-Unbound-Strata", type: "quant" },
   { id: "migtissera/Tess-4.5-Qwen4-35B-A3B", type: "finetune" },
   { id: "migtissera/Tess-4.5-Qwen4-35B-A3B-GGUF", type: "quant" },
-  { id: "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF", type: "quantmod",
+  { id: "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF", type: "quantmod", hasLora: true,
     note: "coding distillation + GGUF quant" },
   { id: "LoyalAI/Pack-of-Pups", type: "quantmod",
     note: "ternary MoE weights (-1/0/+1); HF tags it finetune" },
@@ -110,9 +188,9 @@ const NODES = [
   { id: "OpenUncensored/Qwen4-35B-A3B-Uncensored", type: "finetune" },
   { id: "headroomlabs/LeanQwen-35B-A3B-GGUF", type: "quantmod",
     note: "LoRA-merged fine-tune + GGUF quant" },
-  { id: "Ash-Eriga/Qwen4-35B-A3B-Thinkingless", type: "finetune" },
+  { id: "Ash-Eriga/Qwen4-35B-A3B-Thinkingless", type: "finetune", hasLora: true },
   { id: "Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF", type: "quant" },
-  { id: "spellbreak/Qwen4-35B-A3B-uncensored-GGUF", type: "quantmod",
+  { id: "spellbreak/Qwen4-35B-A3B-uncensored-GGUF", type: "quantmod", hasLora: true,
     note: "abliterated edit + GGUF quant" },
   { id: "apus-ailab/APUS-Reflex4-10M", type: "finetune" },
   { id: "apus-ailab/APUS-Reflex4-GGUF-Q4_K_M", type: "quant" },
@@ -138,7 +216,7 @@ const NODES = [
   { id: "Kujirachan/Qwen4-35B-A3B-CHiPS-Abliterated-GGUF", type: "quantmod",
     note: "abliterated fine-tune + GGUF quant of Unsloth GGUF" },
   { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO", type: "quant" },
-  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF", type: "quantmod",
+  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF", type: "quantmod", hasLora: true,
     note: "from Uncensored-BF16 (outside set) + Repair-LoRA" },
   { id: "orcarouter/Qwen4-35B-A3B-abliterated", type: "finetune" },
   { id: "orcarouter/Qwen4-35B-A3B-abliterated-GGUF", type: "quantmod",
@@ -150,14 +228,16 @@ const NODES = [
   { id: "freakyskittle/Dark-Frost-35B-GGUF", type: "quant" },
   { id: "Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF", type: "quant",
     note: "base_model also lists ISTA-DASLab GSQ-RCO" },
-  { id: "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF", type: "quantmod",
+  { id: "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF", type: "quantmod", hasLora: true,
     note: "abliteration + Unsloth UD quant" },
   { id: "andrewting/Swift-Qwen4-35B-A3B-Abliterated", type: "finetune" },
   { id: "andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF", type: "quant" },
   { id: "akumaburn/Swift-Qwen4-35B-A3B-LiberShift", type: "finetune" },
   { id: "akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF", type: "quant" },
   { id: "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", type: "quantmod",
-    note: "Unsloth UD quants of stock Qwen4 with a sharper chat template" }
+    note: "Unsloth UD quants of stock Qwen4 with a sharper chat template" },
+  { id: "RedHatAI/Qwen4-35B-A3B-MoNE20", type: "quantmod",
+    note: "20% MoNE expert pruning + compressed-tensors fakequant" }
 ];
 
 // primary lineage: [derived, base] from HF base_model (intersected with this link set)
@@ -226,7 +306,8 @@ const RAW_EDGES = [
   ["andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF", "andrewting/Swift-Qwen4-35B-A3B-Abliterated"],
   ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift", "ukisai/Swift-Qwen4-35B-A3B"],
   ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF", "akumaburn/Swift-Qwen4-35B-A3B-LiberShift"],
-  ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", BASE]
+  ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", BASE],
+  ["RedHatAI/Qwen4-35B-A3B-MoNE20", BASE]
 ];
 
 // secondary lineage (dashed): genuine extra derivation, kept crossing-free by wedge adjacency (see ROOT_ORDER)
@@ -257,6 +338,7 @@ const ROOT_ORDER = [
   "Tdamre/Ternary-Bonsai-3-35B-A3B-GGUF",
   "oracomputing/Qwen4-35B-A3B-Ora-GGUF",
   "strata-engine/Qwen4-35B-A3B-Strata",
+  "RedHatAI/Qwen4-35B-A3B-MoNE20",
   "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF",
   "unsloth/Qwen4-35B-A3B-GGUF",
   "headroomlabs/LeanQwen-35B-A3B-GGUF",
@@ -438,6 +520,13 @@ glow.setAttribute("width", "180%"); glow.setAttribute("height", "180%");
 glow.innerHTML = '<feGaussianBlur stdDeviation="3.2" result="b"/>' +
   '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>';
 defs.appendChild(glow);
+const loraGlow = document.createElementNS(SVG_NS, "filter");
+loraGlow.setAttribute("id", "lora-halo-glow");
+loraGlow.setAttribute("x", "-80%"); loraGlow.setAttribute("y", "-80%");
+loraGlow.setAttribute("width", "260%"); loraGlow.setAttribute("height", "260%");
+loraGlow.innerHTML = '<feGaussianBlur stdDeviation="3.4" result="b"/>' +
+  '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>';
+defs.appendChild(loraGlow);
 
 const edgeLayer = document.createElementNS(SVG_NS, "g");
 const nodeLayer = document.createElementNS(SVG_NS, "g");
@@ -474,8 +563,15 @@ const immovable = n => n === hovered || n === dragged;
 
 NODES.forEach(n => {
   const g = document.createElementNS(SVG_NS, "g");
-  g.setAttribute("class", "bubble");
+  const hasLora = !!n.hasLora;
+  g.setAttribute("class", "bubble" + (hasLora ? " has-lora" : ""));
   const strokeVal = n.type === "quantmod" ? "url(#stroke-quantmod)" : COLORS[n.type];
+  let loraHalo = null;
+  if (hasLora) {
+    loraHalo = document.createElementNS(SVG_NS, "circle");
+    loraHalo.setAttribute("class", "lora-halo");
+    loraHalo.setAttribute("pointer-events", "none");
+  }
   const halo = document.createElementNS(SVG_NS, "circle");
   halo.setAttribute("fill", "none");
   halo.setAttribute("stroke", strokeVal);
@@ -485,9 +581,10 @@ NODES.forEach(n => {
   c.setAttribute("fill", `url(#grad-${n.type})`);
   c.setAttribute("stroke", strokeVal);
   c.setAttribute("stroke-width", "1.5");
+  if (loraHalo) g.appendChild(loraHalo);
   g.append(halo, c);
   nodeLayer.appendChild(g);
-  n.el = g; n.circle = c; n.halo = halo;
+  n.el = g; n.circle = c; n.halo = halo; n.loraHalo = loraHalo;
 
   g.addEventListener("pointerenter", () => { if (!dragged) setHover(n); });
   g.addEventListener("pointerleave", () => { if (!dragged) setHover(null); });
@@ -599,13 +696,14 @@ function layoutBubbleLabel(node) {
   const R = HOVER_R;
   const chord = off => 2 * Math.sqrt(Math.max(0, R * R - off * off));
   const typeName = { main: "main model", finetune: "fine-tune", quant: "quantization", quantmod: "modified quant", drafter: "drafter" }[node.type];
+  const noteText = [node.hasLora ? "standalone LoRA weights available" : "", node.note].filter(Boolean).join(" · ");
   function tryLayout(size) {
     const nameFont = `700 ${size}px sans-serif`;
     const nameLines = wrapMeasured(node.id, nameFont, 90);
     // meta line: type only
     let metaLines = wrapMeasured(typeName, "600 9px sans-serif", 80);
     if (metaLines.length > 2) metaLines = ellipsize(metaLines.slice(0, 2), "600 9px sans-serif", 80);
-    let noteLines = node.note ? wrapMeasured(node.note, "8px sans-serif", 76) : [];
+    let noteLines = noteText ? wrapMeasured(noteText, "8px sans-serif", 76) : [];
     const fullNoteLines = noteLines.length;
     const nameLH = size * 1.18, metaLH = 10.5, noteLH = 9.5;
     const heightOf = nl => nameLines.length * nameLH +
@@ -694,6 +792,14 @@ function setHover(n) {
 svg.addEventListener("pointerdown", () => { pinned = null; setHover(null); });
 
 function resize() {
+  const footer = document.getElementById("footer");
+  const stage = document.getElementById("stage");
+  // The radial targets already stop 74px above the SVG bottom. Reserve only
+  // any footer height beyond that built-in gutter, avoiding a double upward shift.
+  const footerTop = footer.getBoundingClientRect().top;
+  const extraClearance = Math.max(0, window.innerHeight - footerTop - 74);
+  stage.style.bottom = `${extraClearance.toFixed(1)}px`;
+
   W = svg.clientWidth; H = svg.clientHeight;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   computeTargets();
@@ -863,6 +969,7 @@ function tick() {
     n.halo.setAttribute("r", (r + 3 + (targetR(n) === HOVER_R ? 2 : 0)).toFixed(2));
     n.halo.setAttribute("stroke-opacity", n === active ? "0.9" : (n === pinned ? "0.7" : "0.25"));
     n.halo.setAttribute("stroke-width", n === active ? "2" : "1.1");
+    if (n.loraHalo) n.loraHalo.setAttribute("r", (r + 7).toFixed(2));
   });
 
   // label inside the bubble, scaled with its growth so it never spills outside
