@@ -20,13 +20,13 @@ A bubble’s radius grows with the logarithm of its number of direct connections
 
 - **Hover** over a bubble to smoothly grow it to a shared focus size and reveal its name and type *inside* the circle. Nearby bubbles move aside to make room.
 - **Click** a bubble to open its Hugging Face page in a new tab.
-- **Drag** a bubble to reposition it temporarily; when released, the layout eases back toward its family position.
+- **Drag** a bubble to reposition it. Releasing keeps the new location as that bubble’s target position; it does **not** automatically return to its original family position.
 
 ## Layout and untangling
 
-The primary family is arranged as a radial tree inside an **ellipse**: the original model sits at the center, while derived branches occupy angular sectors and spread outward by lineage depth. The ellipse gives the wide graph more horizontal room, and each branch keeps its descendants grouped together.
+The initial targets form a radial tree inside an **ellipse**: the original model sits at the center, while derived branches are assigned angular sectors and spread outward by lineage depth. The ellipse gives the wide graph more horizontal room. These are preferred positions rather than fixed lanes, so the live layout can move bubbles away from them to make room or reduce visual collisions.
 
-The positions are soft targets, not rigid coordinates. Every animation frame, a live layout objective nudges the graph toward fewer edge crossings and fewer lines passing through unrelated bubbles. It uses smooth surrogate penalties for crossings and line-through-bubble interference, plus bubble collision separation and a gentle spring back to the tree’s target positions. Hovering, dragging, and release all feed into the same animation, so the graph untangles gradually rather than snapping.
+Every animation frame, a live layout objective nudges the graph toward fewer edge crossings and fewer lines passing through unrelated bubbles. It uses smooth surrogate penalties for crossings and line-through-bubble interference, plus bubble collision separation and a gentle spring toward each bubble’s current target. Hovering temporarily pushes nearby bubbles aside; when the pointer leaves, those displaced bubbles ease toward their family targets. Dragging is different: the dragged bubble’s target is updated to its new location, so it remains there after release while the rest of the layout continues to settle and untangle.
 
 The crossing count is shown in the legend. The solver **prefers** fewer crossings; it is a local, animated optimization, so a difficult graph or a temporary hover arrangement can still have crossings.
 
