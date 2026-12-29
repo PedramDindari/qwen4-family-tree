@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4-35B-A3B Family Bubble Tree</title>
+<style>
+  :root {
+    --bg: #0b1018;
+    --panel: rgba(17, 24, 36, 0.86);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e6edf6;
+    --muted: #8fa2bb;
+    --main: #2ecc71;
+    --finetune: #4698ff;
+    --quant: #ff5c62;
+    --drafter: #9aa6b6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  svg { width: 100%; height: 100%; display: block; }
+  .edge { stroke-linecap: round; pointer-events: none; transition: stroke-opacity .25s ease, stroke-width .25s ease; }
+  .edge.secondary { stroke-dasharray: 6 5; }
+  .bubble { cursor: pointer; }
+  .label-pill { pointer-events: none; opacity: 0; transition: opacity .18s ease; }
+  .label-pill.visible { opacity: 1; }
+  #header { position: fixed; top: 18px; left: 22px; z-index: 10; pointer-events: none; }
+  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: .01em; }
+  .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  #legend { position: fixed; bottom: 18px; left: 22px; z-index: 10; display: flex; flex-wrap: wrap;
+    gap: 14px; align-items: center; padding: 10px 14px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--panel); backdrop-filter: blur(10px); font-size: 12px; }
+  .leg { display: flex; align-items: center; gap: 7px; color: #cfd9e6; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+  .sep { width: 1px; height: 18px; background: var(--border); }
+  .hint { color: var(--muted); font-size: 11px; }
+  #note { position: fixed; bottom: 18px; right: 22px; z-index: 10; max-width: 360px; font-size: 11px;
+    line-height: 1.45; color: var(--muted); text-align: right; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg"></svg></div>
+
+<div id="header">
+  <h1>Qwen4-35B-A3B Family Tree</h1>
+  <p class="sub">66 models · bubble radius ∝ log(1 + connections) · hover to reveal a name</p>
+</div>
+
+<div id="legend">
+  <div class="leg"><span class="dot" style="background:var(--main);color:var(--main)"></span>Main</div>
+  <div class="leg"><span class="dot" style="background:var(--finetune);color:var(--finetune)"></span>Fine-tune / merge</div>
+  <div class="leg"><span class="dot" style="background:linear-gradient(90deg,var(--finetune) 50%,var(--quant) 50%);color:#a07ab0"></span>Modified quant</div>
+  <div class="leg"><span class="dot" style="background:var(--quant);color:var(--quant)"></span>Quantization</div>
+  <div class="leg"><span class="dot" style="background:var(--drafter);color:var(--drafter)"></span>Drafter</div>
+  <div class="sep"></div>
+  <div class="hint">hover to grow · drag to move · click to open on Hugging Face · dashed = secondary lineage · <span id="crossings">crossings 0</span></div>
+</div>
+
+<div id="note">Lineage from Hugging Face base_model tags &amp; model cards. A live loss (edge crossings + lines through unrelated bubbles) untangles the tree after hover/drag. Uni-Merge also merges 6 specialists outside this link set.</div>
+
+<script>
+const SVG_NS = "http://www.w3.org/2000/svg";
+const BASE = "Qwen/Qwen4-35B-A3B";
+
+// type: main | finetune | quant | quantmod | drafter  (quantmod = quantization + modification, half blue / half red)
+const NODES = [
+  { id: BASE, type: "main" },
+  { id: "tencent/Qwen4-35B-A3B-DSpine2-b8", type: "drafter" },
+  { id: "RedHatAI/Qwen4-35B-A3B-speculator.dflash2", type: "drafter" },
+  { id: "sergiogmn/Qwen4-35B-A3B-Cyber", type: "finetune" },
+  { id: "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", type: "quant",
+    note: "some builds use ISTA-DASLab GSQ-RCO quants" },
+  { id: "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF", type: "quantmod",
+    note: "Heretic uncensored edit + GGUF quant" },
+  { id: "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", type: "quantmod",
+    note: "Heretic abliteration + includes V2 dense-only LoRA" },
+  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF", type: "quantmod",
+    note: "uncensored edit + GGUF quant" },
+  { id: "ukisai/Swift-Qwen4-35B-A3B", type: "finetune" },
+  { id: "QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF", type: "quantmod",
+    note: "Heretic uncensored edit of Swift + GGUF quant" },
+  { id: "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", type: "quantmod",
+    note: "abliterated GGUF + ukisai-Swift/ GSQ-RCO + patch-unsloth/" },
+  { id: "inclusionAI/Agent-Venus-35BA3B", type: "finetune" },
+  { id: "netprojects/Agent-Venus-35BA3B-GGUF", type: "quant" },
+  { id: "IsValorum/Agent-Venus-35BA3B-VAL-APEX-MiniPlus-V3-GGUF", type: "quant" },
+  { id: "bartowski/Agent-Venus-35BA3B-GGUF", type: "quant" },
+  { id: "nokeepai/Qwen4-35B-A3B-Unbound", type: "finetune" },
+  { id: "nokeepai/Qwen4-35B-A3B-Unbound-GGUF", type: "quant" },
+  { id: "banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-GGUF", type: "quantmod",
+    note: "fine-tune of Unbound + GGUF quant" },
+  { id: "nokeepai/Qwen4-35B-A3B-Unbound-Strata", type: "quant" },
+  { id: "migtissera/Tess-4.5-Qwen4-35B-A3B", type: "finetune" },
+  { id: "migtissera/Tess-4.5-Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF", type: "quantmod",
+    note: "coding distillation + GGUF quant" },
+  { id: "LoyalAI/Pack-of-Pups", type: "quantmod",
+    note: "ternary MoE weights (-1/0/+1); HF tags it finetune" },
+  { id: "Tdamre/Ternary-Bonsai-3-35B-A3B-GGUF", type: "quant" },
+  { id: "oracomputing/Qwen4-35B-A3B-Ora-GGUF", type: "quant" },
+  { id: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", type: "quant" },
+  { id: "strata-engine/Qwen4-35B-A3B-Strata", type: "quant" },
+  { id: "inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", type: "finetune",
+    note: "merges 10 models; 6 are outside this link set" },
+  { id: "Gryphe/Qwen4-35B-A3B-StyleTune", type: "finetune" },
+  { id: "OpenUncensored/Qwen4-35B-A3B-Uncensored", type: "finetune" },
+  { id: "headroomlabs/LeanQwen-35B-A3B-GGUF", type: "quantmod",
+    note: "LoRA-merged fine-tune + GGUF quant" },
+  { id: "Ash-Eriga/Qwen4-35B-A3B-Thinkingless", type: "finetune" },
+  { id: "Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF", type: "quant" },
+  { id: "spellbreak/Qwen4-35B-A3B-uncensored-GGUF", type: "quantmod",
+    note: "abliterated edit + GGUF quant" },
+  { id: "apus-ailab/APUS-Reflex4-10M", type: "finetune" },
+  { id: "apus-ailab/APUS-Reflex4-GGUF-Q4_K_M", type: "quant" },
+  { id: "Blackfrost-AI/Cyber-Frost-35B", type: "finetune" },
+  { id: "Blackfrost-AI/Cyber-Frost-35B-DFlash2", type: "drafter",
+    note: "DFlash2 drafter for Cyber-Frost; also based on RadixArk Dflash2 (outside set)" },
+  { id: "freakyskittle/Cyber-Frost-35B-DFlash2-GGUF", type: "quant" },
+  { id: "freakyskittle/Cyber-Frost-35B-GGUF", type: "quant",
+    note: "DFlash2/ folder holds the DFlash2 GGUFs" },
+  { id: "DavidAU/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x", type: "finetune" },
+  { id: "mradermacher/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x-i1-GGUF", type: "quant" },
+  { id: "DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x", type: "finetune" },
+  { id: "Phrourios/Qwen4-35B-A3B-Blackweave", type: "quantmod",
+    note: "cyber-weighted & abliterated low-bit quant of Cyber" },
+  { id: "bottlecapai/ThinkingCap-Qwen4-35B-A3B", type: "finetune" },
+  { id: "bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF", type: "quant",
+    note: "per-tensor layout from ISTA-DASLab GSQ-RCO" },
+  { id: "ukisai/Swift-Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", type: "quant",
+    note: "built on ISTA-DASLab GSQ-RCO tensors" },
+  { id: "unsloth/Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "Kujirachan/Qwen4-35B-A3B-CHiPS-Abliterated-GGUF", type: "quantmod",
+    note: "abliterated fine-tune + GGUF quant of Unsloth GGUF" },
+  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO", type: "quant" },
+  { id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF", type: "quantmod",
+    note: "from Uncensored-BF16 (outside set) + Repair-LoRA" },
+  { id: "orcarouter/Qwen4-35B-A3B-abliterated", type: "finetune" },
+  { id: "orcarouter/Qwen4-35B-A3B-abliterated-GGUF", type: "quantmod",
+    note: "abliterated GGUF; HF lists Qwen4-35B-A3B as its base" },
+  { id: "Blackfrost-AI/Dark-Frost-35B", type: "finetune",
+    note: "lower-refusal sibling of Cyber-Frost-35B; works with Cyber-Frost-35B-DFlash2" },
+  { id: "Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF", type: "quant",
+    note: "exact 911-tensor RCO precision map from ISTA-DASLab GSQ-RCO" },
+  { id: "freakyskittle/Dark-Frost-35B-GGUF", type: "quant" },
+  { id: "Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF", type: "quant",
+    note: "base_model also lists ISTA-DASLab GSQ-RCO" },
+  { id: "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF", type: "quantmod",
+    note: "abliteration + Unsloth UD quant" },
+  { id: "andrewting/Swift-Qwen4-35B-A3B-Abliterated", type: "finetune" },
+  { id: "andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF", type: "quant" },
+  { id: "akumaburn/Swift-Qwen4-35B-A3B-LiberShift", type: "finetune" },
+  { id: "akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF", type: "quant" },
+  { id: "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", type: "quantmod",
+    note: "Unsloth UD quants of stock Qwen4 with a sharper chat template" }
+];
+
+// primary lineage: [derived, base] from HF base_model (intersected with this link set)
+const RAW_EDGES = [
+  ["tencent/Qwen4-35B-A3B-DSpine2-b8", BASE],
+  ["RedHatAI/Qwen4-35B-A3B-speculator.dflash2", BASE],
+  ["sergiogmn/Qwen4-35B-A3B-Cyber", BASE],
+  ["sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", "sergiogmn/Qwen4-35B-A3B-Cyber"],
+  ["OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF", BASE],
+  ["synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", BASE],
+  ["AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF", BASE],
+  ["ukisai/Swift-Qwen4-35B-A3B", BASE],
+  ["QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", BASE],
+  ["inclusionAI/Agent-Venus-35BA3B", BASE],
+  ["netprojects/Agent-Venus-35BA3B-GGUF", "inclusionAI/Agent-Venus-35BA3B"],
+  ["IsValorum/Agent-Venus-35BA3B-VAL-APEX-MiniPlus-V3-GGUF", "inclusionAI/Agent-Venus-35BA3B"],
+  ["bartowski/Agent-Venus-35BA3B-GGUF", "inclusionAI/Agent-Venus-35BA3B"],
+  ["nokeepai/Qwen4-35B-A3B-Unbound", BASE],
+  ["nokeepai/Qwen4-35B-A3B-Unbound-GGUF", "nokeepai/Qwen4-35B-A3B-Unbound"],
+  ["banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-GGUF", "nokeepai/Qwen4-35B-A3B-Unbound"],
+  ["nokeepai/Qwen4-35B-A3B-Unbound-Strata", "nokeepai/Qwen4-35B-A3B-Unbound"],
+  ["migtissera/Tess-4.5-Qwen4-35B-A3B", BASE],
+  ["migtissera/Tess-4.5-Qwen4-35B-A3B-GGUF", "migtissera/Tess-4.5-Qwen4-35B-A3B"],
+  ["banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF", BASE],
+  ["LoyalAI/Pack-of-Pups", BASE],
+  ["Tdamre/Ternary-Bonsai-3-35B-A3B-GGUF", BASE],
+  ["oracomputing/Qwen4-35B-A3B-Ora-GGUF", BASE],
+  ["ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", BASE],
+  ["strata-engine/Qwen4-35B-A3B-Strata", BASE],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", BASE],
+  ["Gryphe/Qwen4-35B-A3B-StyleTune", "OpenUncensored/Qwen4-35B-A3B-Uncensored"],
+  ["OpenUncensored/Qwen4-35B-A3B-Uncensored", BASE],
+  ["headroomlabs/LeanQwen-35B-A3B-GGUF", BASE],
+  ["Ash-Eriga/Qwen4-35B-A3B-Thinkingless", BASE],
+  ["Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF", "Ash-Eriga/Qwen4-35B-A3B-Thinkingless"],
+  ["spellbreak/Qwen4-35B-A3B-uncensored-GGUF", BASE],
+  ["apus-ailab/APUS-Reflex4-10M", BASE],
+  ["apus-ailab/APUS-Reflex4-GGUF-Q4_K_M", "apus-ailab/APUS-Reflex4-10M"],
+  ["Blackfrost-AI/Cyber-Frost-35B", BASE],
+  ["Blackfrost-AI/Cyber-Frost-35B-DFlash2", "Blackfrost-AI/Cyber-Frost-35B"],
+  ["freakyskittle/Cyber-Frost-35B-DFlash2-GGUF", "Blackfrost-AI/Cyber-Frost-35B-DFlash2"],
+  ["freakyskittle/Cyber-Frost-35B-GGUF", "Blackfrost-AI/Cyber-Frost-35B"],
+  ["DavidAU/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x", BASE],
+  ["mradermacher/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x-i1-GGUF", "DavidAU/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x"],
+  ["DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x", BASE],
+  ["Phrourios/Qwen4-35B-A3B-Blackweave", "sergiogmn/Qwen4-35B-A3B-Cyber"],
+  ["bottlecapai/ThinkingCap-Qwen4-35B-A3B", BASE],
+  ["bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF", "bottlecapai/ThinkingCap-Qwen4-35B-A3B"],
+  ["bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF", "bottlecapai/ThinkingCap-Qwen4-35B-A3B"],
+  ["ukisai/Swift-Qwen4-35B-A3B-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["unsloth/Qwen4-35B-A3B-GGUF", BASE],
+  ["Kujirachan/Qwen4-35B-A3B-CHiPS-Abliterated-GGUF", "unsloth/Qwen4-35B-A3B-GGUF"],
+  ["AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO", "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF"],
+  ["AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF", BASE],
+  ["orcarouter/Qwen4-35B-A3B-abliterated", BASE],
+  ["orcarouter/Qwen4-35B-A3B-abliterated-GGUF", BASE],
+  ["Blackfrost-AI/Dark-Frost-35B", BASE],
+  ["Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF", "Blackfrost-AI/Dark-Frost-35B"],
+  ["freakyskittle/Dark-Frost-35B-GGUF", "Blackfrost-AI/Dark-Frost-35B"],
+  ["Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF", "Blackfrost-AI/Dark-Frost-35B"],
+  ["SC117/Qwen4-35B-A3B-abliterated-UD-GGUF", "unsloth/Qwen4-35B-A3B-GGUF"],
+  ["andrewting/Swift-Qwen4-35B-A3B-Abliterated", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF", "andrewting/Swift-Qwen4-35B-A3B-Abliterated"],
+  ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF", "akumaburn/Swift-Qwen4-35B-A3B-LiberShift"],
+  ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", BASE]
+];
+
+// secondary lineage (dashed): genuine extra derivation, kept crossing-free by wedge adjacency (see ROOT_ORDER)
+const SECONDARY_EDGES = [
+  ["sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "inclusionAI/Agent-Venus-35BA3B"],
+  ["huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "bottlecapai/ThinkingCap-Qwen4-35B-A3B"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "Gryphe/Qwen4-35B-A3B-StyleTune"],
+  ["freakyskittle/Cyber-Frost-35B-GGUF", "Blackfrost-AI/Cyber-Frost-35B-DFlash2"],
+  ["ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
+  ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", "unsloth/Qwen4-35B-A3B-GGUF"]
+];
+
+// clockwise order of the main model's children. The dashed-line families are kept
+// adjacent — Agent-Venus / OpenUncensored / Uni-Merge / ThinkingCap / Swift / Huihui /
+// ISTA / Cyber — so secondary chords stay local and avoid crossing unrelated spokes.
+const ROOT_ORDER = [
+  "tencent/Qwen4-35B-A3B-DSpine2-b8",
+  "RedHatAI/Qwen4-35B-A3B-speculator.dflash2",
+  "apus-ailab/APUS-Reflex4-10M",
+  "LoyalAI/Pack-of-Pups",
+  "Tdamre/Ternary-Bonsai-3-35B-A3B-GGUF",
+  "oracomputing/Qwen4-35B-A3B-Ora-GGUF",
+  "strata-engine/Qwen4-35B-A3B-Strata",
+  "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF",
+  "unsloth/Qwen4-35B-A3B-GGUF",
+  "headroomlabs/LeanQwen-35B-A3B-GGUF",
+  "Ash-Eriga/Qwen4-35B-A3B-Thinkingless",
+  "spellbreak/Qwen4-35B-A3B-uncensored-GGUF",
+  "orcarouter/Qwen4-35B-A3B-abliterated",
+  "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+  "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+  "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
+  "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+  "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+  "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF",
+  "DavidAU/Qwen4-35B-A3B-Dystopia-UNCENSORED-Turbo-Brilliance-2.0-200x",
+  "DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x",
+  "migtissera/Tess-4.5-Qwen4-35B-A3B",
+  "nokeepai/Qwen4-35B-A3B-Unbound",
+  "inclusionAI/Agent-Venus-35BA3B",
+  "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+  "inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1",
+  "bottlecapai/ThinkingCap-Qwen4-35B-A3B",
+  "ukisai/Swift-Qwen4-35B-A3B",
+  "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF",
+  "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+  "Blackfrost-AI/Dark-Frost-35B",
+  "sergiogmn/Qwen4-35B-A3B-Cyber",
+  "Blackfrost-AI/Cyber-Frost-35B"
+];
+
+const COLORS = { main: "#2ecc71", finetune: "#4698ff", quant: "#ff5c62", quantmod: "#a879b0", drafter: "#9aa6b6" };
+const LINE_COLORS = { main: "#6ee7a8", finetune: "#8cc4ff", quant: "#ff9aa0", quantmod: "#c4a0d4", drafter: "#cbd5e1" };
+const HOVER_R = 60;          // common hovered radius for every bubble
+const BASE_SCALE = 10.6;     // radius = BASE_SCALE * log(1 + degree)
+const GAP = 5.5;
+const CROSS_K = 6.0;         // sharpness of the smooth crossing-loss sigmoid
+const CROSS_LR = 110.0;      // gradient-descent step for untangling crossings
+const NODE_K = 0.55;         // sharpness of line-through-bubble penalty sigmoid
+const NODE_LR = 14.0;        // gradient-descent step for line/bubble separation
+const NODE_MARGIN = 5.0;     // keep lines this far outside unrelated bubbles
+
+const byId = new Map(NODES.map(n => [n.id, n]));
+NODES.forEach(n => { n.neighbors = new Set(); n.degree = 0; n.r = 0; n.rCur = 0;
+  n.x = 0; n.y = 0; n.vx = 0; n.vy = 0; n.tx = 0; n.ty = 0; n.fx = 0; n.fy = 0; });
+
+function addEdges(list, secondary) {
+  return list.map(([a, b]) => {
+    const na = byId.get(a), nb = byId.get(b);
+    if (!na || !nb) throw new Error("Unknown node in edge: " + a + " -> " + b);
+    na.neighbors.add(b); nb.neighbors.add(a);
+    return { a: na, b: nb, secondary };
+  });
+}
+const EDGES = [...addEdges(RAW_EDGES, false), ...addEdges(SECONDARY_EDGES, true)];
+NODES.forEach(n => { n.degree = n.neighbors.size; n.r = BASE_SCALE * Math.log(1 + n.degree); n.rCur = n.r; });
+const ROOT = byId.get(BASE);
+
+// primary tree: parent of each derived node
+const primaryParent = new Map();
+RAW_EDGES.forEach(([a, b]) => primaryParent.set(a, b));
+const childrenOf = new Map();
+NODES.forEach(n => childrenOf.set(n.id, []));
+RAW_EDGES.forEach(([a, b]) => childrenOf.get(b).push(byId.get(a)));
+childrenOf.get(BASE).sort((x, y) => ROOT_ORDER.indexOf(x.id) - ROOT_ORDER.indexOf(y.id));
+// orient child subtrees so secondary dashed edges face their targets cleanly
+const sortTail = (parent, match) => {
+  const list = childrenOf.get(parent);
+  if (list) list.sort((x, y) => (match(x.id) ? 1 : 0) - (match(y.id) ? 1 : 0));
+};
+const sortHead = (parent, match) => {
+  const list = childrenOf.get(parent);
+  if (list) list.sort((x, y) => (match(x.id) ? 0 : 1) - (match(y.id) ? 0 : 1));
+};
+sortTail("ukisai/Swift-Qwen4-35B-A3B", id => id.includes("GSQ-RCO"));
+sortTail("bottlecapai/ThinkingCap-Qwen4-35B-A3B", id => id.includes("RCO"));
+sortHead("sergiogmn/Qwen4-35B-A3B-Cyber", id => id.includes("Cyber-GGUF"));
+sortHead("Blackfrost-AI/Dark-Frost-35B", id => id.includes("RCO"));
+function depthOf(id) {
+  let d = 0, cur = id;
+  while (primaryParent.has(cur)) { d++; cur = primaryParent.get(cur); }
+  return d;
+}
+NODES.forEach(n => n.depth = depthOf(n.id));
+function subtreeWeight(id) {
+  return 1 + (childrenOf.get(id) || []).reduce((s, k) => s + subtreeWeight(k.id), 0);
+}
+
+// slot targets: elliptical radial tree so 56 models breathe on widescreen viewports.
+// Uni-Merge and ISTA sit on the outer rim while ThinkingCap / Swift / OpenUncensored
+// sit slightly inward so the dashed merge & GSQ-RCO chords stay clear of unrelated spokes.
+let W = 0, H = 0;
+function computeTargets() {
+  const cx = W / 2, cy = H / 2;
+  const rxMax = Math.max(140, W / 2 - 42);
+  const ryMax = Math.max(120, H / 2 - 74);
+  const ringFrac = [0, 0.56, 0.87, 1.0];
+  const CUSTOM_RF = {
+    "inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1": 0.99,
+    "inclusionAI/Agent-Venus-35BA3B": 0.44,
+    "OpenUncensored/Qwen4-35B-A3B-Uncensored": 0.36,
+    "Gryphe/Qwen4-35B-A3B-StyleTune": 0.62,
+    "bottlecapai/ThinkingCap-Qwen4-35B-A3B": 0.36,
+    "bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF": 0.62,
+    "bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF": 0.99,
+    "ukisai/Swift-Qwen4-35B-A3B": 0.40,
+    "QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF": 0.62,
+    "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF": 0.62,
+    "ukisai/Swift-Qwen4-35B-A3B-GGUF": 0.62,
+    "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF": 0.86,
+    "andrewting/Swift-Qwen4-35B-A3B-Abliterated": 0.58,
+    "andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF": 0.78,
+    "akumaburn/Swift-Qwen4-35B-A3B-LiberShift": 0.58,
+    "akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF": 0.78,
+    "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF": 0.56,
+    "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF": 0.99,
+    "Blackfrost-AI/Dark-Frost-35B": 0.42,
+    "Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF": 0.84,
+    "Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF": 0.86,
+    "freakyskittle/Dark-Frost-35B-GGUF": 0.68,
+    "sergiogmn/Qwen4-35B-A3B-Cyber": 0.44,
+    "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF": 0.99
+  };
+  function place(id, start, span, depth) {
+    const n = byId.get(id);
+    if (n !== ROOT) {
+      let ang = start + span / 2;
+      if (id === "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF") ang -= span * 0.35;
+      const rf = CUSTOM_RF[id] ?? ringFrac[Math.min(depth, ringFrac.length - 1)];
+      n.tx = cx + Math.cos(ang) * rxMax * rf;
+      n.ty = cy + Math.sin(ang) * ryMax * rf;
+    } else { n.tx = cx; n.ty = cy; }
+    const kids = childrenOf.get(id) || [];
+    const sum = kids.reduce((s, k) => s + subtreeWeight(k.id), 0) || 1;
+    let cursor = start;
+    kids.forEach(k => {
+      const s = span * subtreeWeight(k.id) / sum;
+      place(k.id, cursor, s, depth + 1);
+      cursor += s;
+    });
+  }
+  place(BASE, -Math.PI / 2, 2 * Math.PI, 0);
+}
+
+// ----- DOM -----
+const svg = document.getElementById("svg");
+const defs = document.createElementNS(SVG_NS, "defs");
+svg.appendChild(defs);
+Object.entries(COLORS).forEach(([k, c]) => {
+  if (k === "quantmod") {
+    const g = document.createElementNS(SVG_NS, "linearGradient");
+    g.setAttribute("id", "grad-quantmod");
+    g.setAttribute("x1", "0%"); g.setAttribute("y1", "0%");
+    g.setAttribute("x2", "100%"); g.setAttribute("y2", "0%");
+    g.innerHTML = `<stop offset="0%" stop-color="${COLORS.finetune}" stop-opacity="0.88"/>` +
+                  `<stop offset="50%" stop-color="${COLORS.finetune}" stop-opacity="0.88"/>` +
+                  `<stop offset="50%" stop-color="${COLORS.quant}" stop-opacity="0.88"/>` +
+                  `<stop offset="100%" stop-color="${COLORS.quant}" stop-opacity="0.88"/>`;
+    defs.appendChild(g);
+    const s = document.createElementNS(SVG_NS, "linearGradient");
+    s.setAttribute("id", "stroke-quantmod");
+    s.setAttribute("x1", "0%"); s.setAttribute("y1", "0%");
+    s.setAttribute("x2", "100%"); s.setAttribute("y2", "0%");
+    s.innerHTML = `<stop offset="0%" stop-color="${COLORS.finetune}"/>` +
+                  `<stop offset="50%" stop-color="${COLORS.finetune}"/>` +
+                  `<stop offset="50%" stop-color="${COLORS.quant}"/>` +
+                  `<stop offset="100%" stop-color="${COLORS.quant}"/>`;
+    defs.appendChild(s);
+    return;
+  }
+  const g = document.createElementNS(SVG_NS, "radialGradient");
+  g.setAttribute("id", "grad-" + k);
+  g.innerHTML = `<stop offset="0%" stop-color="${c}" stop-opacity="0.95"/>` +
+                `<stop offset="62%" stop-color="${c}" stop-opacity="0.72"/>` +
+                `<stop offset="100%" stop-color="${c}" stop-opacity="0.32"/>`;
+  defs.appendChild(g);
+});
+const glow = document.createElementNS(SVG_NS, "filter");
+glow.setAttribute("id", "edge-glow");
+glow.setAttribute("x", "-40%"); glow.setAttribute("y", "-40%");
+glow.setAttribute("width", "180%"); glow.setAttribute("height", "180%");
+glow.innerHTML = '<feGaussianBlur stdDeviation="3.2" result="b"/>' +
+  '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>';
+defs.appendChild(glow);
+
+const edgeLayer = document.createElementNS(SVG_NS, "g");
+const nodeLayer = document.createElementNS(SVG_NS, "g");
+const labelLayer = document.createElementNS(SVG_NS, "g");
+svg.append(edgeLayer, nodeLayer, labelLayer);
+
+EDGES.forEach(e => {
+  const p = document.createElementNS(SVG_NS, "line");
+  p.setAttribute("class", "edge" + (e.secondary ? " secondary" : ""));
+  p.setAttribute("stroke", LINE_COLORS[e.a.type]);
+  p.setAttribute("stroke-width", e.secondary ? "1.9" : "2.8");
+  p.setAttribute("stroke-opacity", e.secondary ? "0.45" : "0.62");
+  edgeLayer.appendChild(p);
+  e.el = p;
+});
+
+// non-adjacent edge pairs (crossing-loss terms) and (edge, unrelated bubble) pairs (interference-loss terms)
+const EDGE_PAIRS = [];
+for (let i = 0; i < EDGES.length; i++) {
+  for (let j = i + 1; j < EDGES.length; j++) {
+    const e = EDGES[i], f = EDGES[j];
+    if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+    EDGE_PAIRS.push({ e, f, w: (e.secondary || f.secondary) ? 0.75 : 1.0 });
+  }
+}
+const EDGE_NODE_PAIRS = [];
+EDGES.forEach(e => NODES.forEach(n => {
+  if (n === e.a || n === e.b) return;
+  EDGE_NODE_PAIRS.push({ e, n, w: e.secondary ? 0.8 : 1.0 });
+}));
+
+let hovered = null, pinned = null, dragged = null;
+const immovable = n => n === hovered || n === dragged;
+
+NODES.forEach(n => {
+  const g = document.createElementNS(SVG_NS, "g");
+  g.setAttribute("class", "bubble");
+  const strokeVal = n.type === "quantmod" ? "url(#stroke-quantmod)" : COLORS[n.type];
+  const halo = document.createElementNS(SVG_NS, "circle");
+  halo.setAttribute("fill", "none");
+  halo.setAttribute("stroke", strokeVal);
+  halo.setAttribute("stroke-width", "1.2");
+  halo.setAttribute("stroke-opacity", "0.35");
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("fill", `url(#grad-${n.type})`);
+  c.setAttribute("stroke", strokeVal);
+  c.setAttribute("stroke-width", "1.5");
+  g.append(halo, c);
+  nodeLayer.appendChild(g);
+  n.el = g; n.circle = c; n.halo = halo;
+
+  g.addEventListener("pointerenter", () => { if (!dragged) setHover(n); });
+  g.addEventListener("pointerleave", () => { if (!dragged) setHover(null); });
+  g.addEventListener("pointerdown", ev => {
+    ev.stopPropagation(); dragged = n; setHover(n);
+    n.downX = ev.clientX; n.downY = ev.clientY;
+    g.setPointerCapture(ev.pointerId);
+  });
+  g.addEventListener("pointerup", ev => {
+    ev.stopPropagation();
+    if (dragged === n) {
+      const dist = Math.hypot(ev.clientX - n.downX, ev.clientY - n.downY);
+      if (dist < 4) window.open("https://huggingface.co/" + n.id, "_blank", "noopener");
+    }
+    dragged = null;
+  });
+  g.addEventListener("pointermove", ev => {
+    if (dragged === n) {
+      const pt = clientToSvg(ev.clientX, ev.clientY);
+      n.x = pt.x; n.y = pt.y; n.tx = pt.x; n.ty = pt.y; n.vx = 0; n.vy = 0;
+    }
+  });
+});
+
+// hover label INSIDE the grown bubble (common radius HOVER_R for every bubble):
+// name wrapped on '/' and '-' boundaries, shrinking until every line fits the
+// circle chord at its vertical offset; meta + note fill remaining space.
+const bubbleLabel = document.createElementNS(SVG_NS, "g");
+bubbleLabel.setAttribute("class", "label-pill");
+function labelTextEl(fill, weight, strokeW) {
+  const t = document.createElementNS(SVG_NS, "text");
+  t.setAttribute("fill", fill);
+  t.setAttribute("font-weight", weight);
+  t.setAttribute("text-anchor", "middle");
+  t.setAttribute("stroke", "rgba(255,255,255,0.55)");
+  t.setAttribute("stroke-width", strokeW);
+  t.setAttribute("paint-order", "stroke");
+  bubbleLabel.appendChild(t);
+  return t;
+}
+function tspanPool(textEl, count) {
+  const pool = [];
+  for (let i = 0; i < count; i++) {
+    const ts = document.createElementNS(SVG_NS, "tspan");
+    ts.style.display = "none";
+    textEl.appendChild(ts);
+    pool.push(ts);
+  }
+  return pool;
+}
+const nameText = labelTextEl("#0a1420", "700", "3");
+const metaText = labelTextEl("rgba(10,20,32,0.8)", "600", "2.5");
+const noteText = labelTextEl("rgba(10,20,32,0.68)", "400", "2.5");
+const namePool = tspanPool(nameText, 8);
+const metaPool = tspanPool(metaText, 3);
+const notePool = tspanPool(noteText, 6);
+labelLayer.appendChild(bubbleLabel);
+let labelFor = null;
+
+let measureCtx = null;
+try {
+  const cv = document.createElement("canvas");
+  if (cv && typeof cv.getContext === "function") measureCtx = cv.getContext("2d");
+} catch (e) { measureCtx = null; }
+function textWidth(s, font) {
+  if (measureCtx && typeof measureCtx.measureText === "function") {
+    measureCtx.font = font;
+    return measureCtx.measureText(s).width;
+  }
+  const m = /([\d.]+)px/.exec(font);
+  const px = m ? parseFloat(m[1]) : 12;
+  return s.length * px * 0.58 * (/(600|700|bold)/.test(font) ? 1.06 : 1);
+}
+
+// greedy wrap keeping '/' and '-' attached to the preceding piece; hard-splits long pieces
+function wrapMeasured(text, font, maxW) {
+  const pieces = text.split(/(?<=[\/\- ])/).filter(p => p.length);
+  const lines = [];
+  let line = "";
+  const flush = () => { if (line.trim()) lines.push(line.trimEnd()); line = ""; };
+  for (let piece of pieces) {
+    while (piece) {
+      if (textWidth(line + piece, font) <= maxW || !line) {
+        if (!line && textWidth(piece, font) > maxW) {
+          let cut = 1;
+          while (cut < piece.length && textWidth(piece.slice(0, cut + 1), font) <= maxW) cut++;
+          lines.push(piece.slice(0, cut));
+          piece = piece.slice(cut);
+          continue;
+        }
+        line += piece; piece = "";
+      } else flush();
+    }
+  }
+  flush();
+  return lines;
+}
+
+function ellipsize(lines, font, maxW) {
+  if (!lines.length) return lines;
+  const out = lines.slice();
+  let last = out[out.length - 1];
+  while (last.length > 1 && textWidth(last + "…", font) > maxW) last = last.slice(0, -1).trimEnd();
+  out[out.length - 1] = last + "…";
+  return out;
+}
+
+function layoutBubbleLabel(node) {
+  const R = HOVER_R;
+  const chord = off => 2 * Math.sqrt(Math.max(0, R * R - off * off));
+  const typeName = { main: "main model", finetune: "fine-tune", quant: "quantization", quantmod: "modified quant", drafter: "drafter" }[node.type];
+  function tryLayout(size) {
+    const nameFont = `700 ${size}px sans-serif`;
+    const nameLines = wrapMeasured(node.id, nameFont, 90);
+    // meta line: type only
+    let metaLines = wrapMeasured(typeName, "600 9px sans-serif", 80);
+    if (metaLines.length > 2) metaLines = ellipsize(metaLines.slice(0, 2), "600 9px sans-serif", 80);
+    let noteLines = node.note ? wrapMeasured(node.note, "8px sans-serif", 76) : [];
+    const fullNoteLines = noteLines.length;
+    const nameLH = size * 1.18, metaLH = 10.5, noteLH = 9.5;
+    const heightOf = nl => nameLines.length * nameLH +
+      (metaLines.length ? 3 + metaLines.length * metaLH : 0) +
+      (nl.length ? 3 + nl.length * noteLH : 0);
+    let blockH = heightOf(noteLines);
+    let dropped = false;
+    // keep at least 2 note lines when a note exists; shrink the name font instead
+    const minNote = Math.min(2, fullNoteLines);
+    while (noteLines.length > minNote && blockH > 102) { noteLines.pop(); dropped = true; blockH = heightOf(noteLines); }
+    if (noteLines.length < fullNoteLines) dropped = true;
+    if (dropped && noteLines.length) noteLines = ellipsize(noteLines, "8px sans-serif", 76);
+    let ok = blockH <= 108, cursor = -blockH / 2;
+    const check = (lines, font, lh) => {
+      for (const ln of lines) {
+        if (textWidth(ln, font) > chord(Math.abs(cursor + lh / 2)) - 6) ok = false;
+        cursor += lh;
+      }
+    };
+    check(nameLines, nameFont, nameLH);
+    if (metaLines.length) { cursor += 3; check(metaLines, "600 9px sans-serif", metaLH); }
+    if (noteLines.length) { cursor += 3; check(noteLines, "8px sans-serif", noteLH); }
+    return { ok, size, nameLines, metaLines, noteLines, blockH, nameLH, metaLH, noteLH };
+  }
+  let chosen = null;
+  for (let size = 12.5; size >= 8.4; size -= 0.5) {
+    chosen = tryLayout(size);
+    if (chosen.ok) break;
+  }
+  return chosen;
+}
+
+function setPoolLines(pool, textEl, lines, fontSize, firstBaseline, lh) {
+  textEl.setAttribute("font-size", fontSize);
+  pool.forEach((ts, i) => {
+    if (i < lines.length) {
+      ts.textContent = lines[i];
+      ts.setAttribute("x", "0");
+      ts.setAttribute("y", (firstBaseline + i * lh).toFixed(1));
+      ts.style.display = "";
+    } else {
+      ts.textContent = "";
+      ts.style.display = "none";
+    }
+  });
+}
+
+function applyBubbleLabel(node) {
+  const L = layoutBubbleLabel(node);
+  let cursor = -L.blockH / 2;
+  setPoolLines(namePool, nameText, L.nameLines, L.size, cursor + L.size * 0.85, L.nameLH);
+  cursor += L.nameLines.length * L.nameLH;
+  if (L.metaLines.length) {
+    cursor += 3;
+    setPoolLines(metaPool, metaText, L.metaLines, 9, cursor + 9 * 0.85, L.metaLH);
+    cursor += L.metaLines.length * L.metaLH;
+  } else setPoolLines(metaPool, metaText, [], 9, 0, L.metaLH);
+  if (L.noteLines.length) {
+    cursor += 3;
+    setPoolLines(notePool, noteText, L.noteLines, 8, cursor + 8 * 0.85, L.noteLH);
+  } else setPoolLines(notePool, noteText, [], 8, 0, L.noteLH);
+}
+
+function clientToSvg(cx, cy) {
+  const r = svg.getBoundingClientRect();
+  return { x: cx - r.left, y: cy - r.top };
+}
+
+function setHover(n) {
+  hovered = n;
+  const active = n || pinned;
+  EDGES.forEach(e => {
+    const on = active && (e.a === active || e.b === active);
+    const touched = active && (e.a.neighbors.has(active.id) || e.b.neighbors.has(active.id));
+    e.el.setAttribute("stroke-opacity", on ? "1" : (touched ? "0.68" : "0.28"));
+    e.el.setAttribute("stroke-width", on ? "4.0" : (e.secondary ? "1.9" : "2.8"));
+    e.el.style.filter = on ? "url(#edge-glow)" : "";
+  });
+  NODES.forEach(m => {
+    const bright = active && (m === active || m.neighbors.has(active.id));
+    m.el.style.opacity = active && !bright ? "0.42" : "1";
+  });
+  bubbleLabel.classList.toggle("visible", !!active);
+}
+
+svg.addEventListener("pointerdown", () => { pinned = null; setHover(null); });
+
+function resize() {
+  W = svg.clientWidth; H = svg.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  computeTargets();
+  if (!NODES[0].x && !NODES[0].y) NODES.forEach(n => { n.x = n.tx; n.y = n.ty; });
+}
+window.addEventListener("resize", resize);
+resize();
+
+const crossingsEl = document.getElementById("crossings");
+
+function targetR(n) {
+  return (n === hovered || (n === pinned && !hovered)) ? HOVER_R : n.r;
+}
+
+// smooth sigmoid surrogate of "segments e and f cross" (0..1), differentiable in all endpoints
+function softCross(e, f) {
+  const ax = e.a.x, ay = e.a.y, bx = e.b.x, by = e.b.y;
+  const cx = f.a.x, cy = f.a.y, dx = f.b.x, dy = f.b.y;
+  const abx = bx - ax, aby = by - ay, cdx = dx - cx, cdy = dy - cy;
+  const denom = Math.hypot(abx, aby) * Math.hypot(cdx, cdy) + 1e-6;
+  const o1 = (abx * (cy - ay) - aby * (cx - ax)) / denom;
+  const o2 = (abx * (dy - ay) - aby * (dx - ax)) / denom;
+  const o3 = (cdx * (ay - cy) - cdy * (ax - cx)) / denom;
+  const o4 = (cdx * (by - cy) - cdy * (bx - cx)) / denom;
+  const z1 = Math.max(-40, Math.min(40, -CROSS_K * o1 * o2));
+  const z2 = Math.max(-40, Math.min(40, -CROSS_K * o3 * o4));
+  return (1 / (1 + Math.exp(-z1))) * (1 / (1 + Math.exp(-z2)));
+}
+
+function hardCross(e, f) {
+  const o1 = (e.b.x - e.a.x) * (f.a.y - e.a.y) - (e.b.y - e.a.y) * (f.a.x - e.a.x);
+  const o2 = (e.b.x - e.a.x) * (f.b.y - e.a.y) - (e.b.y - e.a.y) * (f.b.x - e.a.x);
+  const o3 = (f.b.x - f.a.x) * (e.a.y - f.a.y) - (f.b.y - f.a.y) * (e.a.x - f.a.x);
+  const o4 = (f.b.x - f.a.x) * (e.b.y - f.a.y) - (f.b.y - f.a.y) * (e.b.x - f.a.x);
+  return (o1 * o2 < 0) && (o3 * o4 < 0);
+}
+
+// smooth penalty for a line passing through an unrelated bubble (0..1)
+function softNodeHit(e, n) {
+  const ax = e.a.x, ay = e.a.y, abx = e.b.x - ax, aby = e.b.y - ay;
+  const len2 = abx * abx + aby * aby + 1e-6;
+  const t = Math.max(0, Math.min(1, ((n.x - ax) * abx + (n.y - ay) * aby) / len2));
+  const px = ax + t * abx, py = ay + t * aby;
+  const d = Math.hypot(n.x - px, n.y - py);
+  const z = Math.max(-40, Math.min(40, NODE_K * (n.rCur + NODE_MARGIN - d)));
+  return 1 / (1 + Math.exp(-z));
+}
+
+// L = Σ w·softCross(e,f) + Σ w·softNodeHit(e,n); gradient descent via central differences
+function applyLoss(weight) {
+  const h = 0.75;
+  NODES.forEach(n => { n.fx = 0; n.fy = 0; });
+  function descend(nodes, fn, lr, w) {
+    const scale = lr * w * weight / (2 * h);
+    for (const n of nodes) {
+      if (immovable(n)) continue;
+      const px = n.x, py = n.y;
+      n.x = px + h; const gxp = fn();
+      n.x = px - h; const gxm = fn();
+      n.x = px;
+      n.y = py + h; const gyp = fn();
+      n.y = py - h; const gym = fn();
+      n.y = py;
+      n.fx -= scale * (gxp - gxm);
+      n.fy -= scale * (gyp - gym);
+    }
+  }
+  for (const pair of EDGE_PAIRS) {
+    const e = pair.e, f = pair.f;
+    if (Math.max(e.a.x, e.b.x) + 4 < Math.min(f.a.x, f.b.x) ||
+        Math.max(f.a.x, f.b.x) + 4 < Math.min(e.a.x, e.b.x) ||
+        Math.max(e.a.y, e.b.y) + 4 < Math.min(f.a.y, f.b.y) ||
+        Math.max(f.a.y, f.b.y) + 4 < Math.min(e.a.y, e.b.y)) continue;
+    descend([e.a, e.b, f.a, f.b], () => softCross(e, f), CROSS_LR, pair.w);
+  }
+  for (const pair of EDGE_NODE_PAIRS) {
+    const e = pair.e, n = pair.n;
+    const m = n.rCur + NODE_MARGIN + 10;
+    if (n.x < Math.min(e.a.x, e.b.x) - m || n.x > Math.max(e.a.x, e.b.x) + m ||
+        n.y < Math.min(e.a.y, e.b.y) - m || n.y > Math.max(e.a.y, e.b.y) + m) continue;
+    descend([e.a, e.b, n], () => softNodeHit(e, n), NODE_LR, pair.w);
+  }
+  // cap total loss force so the tree settles instead of jittering
+  NODES.forEach(n => {
+    const mag = Math.hypot(n.fx, n.fy);
+    if (mag > 0.35) { n.fx *= 0.35 / mag; n.fy *= 0.35 / mag; }
+  });
+}
+
+function tick() {
+  const active = hovered;
+  NODES.forEach(n => { n.px = n.x; n.py = n.y; });
+
+  // eased radius toward target (common HOVER_R when hovered/pinned)
+  NODES.forEach(n => { n.rCur += (targetR(n) - n.rCur) * 0.085; });
+
+  // internal crossing count drives untangling strength (also shown in legend)
+  let crossings = 0;
+  for (const pair of EDGE_PAIRS) if (hardCross(pair.e, pair.f)) crossings++;
+  if (crossingsEl) crossingsEl.textContent = "crossings " + crossings;
+  applyLoss(active ? 0.8 : Math.min(1.5, 0.9 + 0.12 * crossings));
+
+  NODES.forEach(n => {
+    if (immovable(n)) { n.vx = 0; n.vy = 0; return; }
+    n.fx += (n.tx - n.x) * 0.018;   // weak spring to radial tree slot
+    n.fy += (n.ty - n.y) * 0.018;
+    if (active) {                    // make room for the grown bubble
+      const dx = n.x - active.x, dy = n.y - active.y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      const minD = HOVER_R + n.rCur + GAP + 14;
+      if (d < minD * 1.8) {
+        const f = (minD * 1.8 - d) / (minD * 1.8) * 3.2;
+        n.fx += (dx / d) * f; n.fy += (dy / d) * f;
+      }
+    }
+    n.vx = (n.vx + n.fx) * 0.74;
+    n.vy = (n.vy + n.fy) * 0.74;
+    n.x += n.vx; n.y += n.vy;
+  });
+
+  // overlap resolution — hovered/dragged bubbles stay anchored under the cursor
+  for (let iter = 0; iter < 6; iter++) {
+    for (let i = 0; i < NODES.length; i++) {
+      for (let j = i + 1; j < NODES.length; j++) {
+        const a = NODES[i], b = NODES[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const min = a.rCur + b.rCur + GAP;
+        if (d < min) {
+          if (d < 0.001) { dx = Math.cos(i * 2.4); dy = Math.sin(i * 2.4); d = 1; }
+          const push = (min - d) / d;
+          const wa = immovable(a) ? 0 : 1, wb = immovable(b) ? 0 : 1;
+          const tot = wa + wb;
+          if (!tot) continue;
+          const fa = wa / tot, fb = wb / tot;
+          a.x -= dx * push * fa * 0.85; a.y -= dy * push * fa * 0.85;
+          b.x += dx * push * fb * 0.85; b.y += dy * push * fb * 0.85;
+          if (iter === 0) {
+            a.vx -= dx * push * fa * 0.05; a.vy -= dy * push * fa * 0.05;
+            b.vx += dx * push * fb * 0.05; b.vy += dy * push * fb * 0.05;
+          }
+        }
+      }
+    }
+    NODES.forEach(n => {
+      if (immovable(n)) return;
+      const r = n.rCur;
+      n.x = Math.max(r + 10, Math.min(W - r - 10, n.x));
+      n.y = Math.max(r + 58, Math.min(H - r - 58, n.y));
+    });
+  }
+
+  // settle residual velocity when a node is held by constraints
+  NODES.forEach(n => {
+    if (!immovable(n) && Math.hypot(n.x - n.px, n.y - n.py) < 0.08) { n.vx *= 0.45; n.vy *= 0.45; }
+  });
+
+  // render
+  EDGES.forEach(e => {
+    e.el.setAttribute("x1", e.a.x.toFixed(1)); e.el.setAttribute("y1", e.a.y.toFixed(1));
+    e.el.setAttribute("x2", e.b.x.toFixed(1)); e.el.setAttribute("y2", e.b.y.toFixed(1));
+  });
+  NODES.forEach(n => {
+    const r = n.rCur;
+    n.el.setAttribute("transform", `translate(${n.x.toFixed(2)},${n.y.toFixed(2)})`);
+    n.circle.setAttribute("r", r.toFixed(2));
+    n.halo.setAttribute("r", (r + 3 + (targetR(n) === HOVER_R ? 2 : 0)).toFixed(2));
+    n.halo.setAttribute("stroke-opacity", n === active ? "0.9" : (n === pinned ? "0.7" : "0.25"));
+    n.halo.setAttribute("stroke-width", n === active ? "2" : "1.1");
+  });
+
+  // label inside the bubble, scaled with its growth so it never spills outside
+  const focusNode = hovered || pinned;
+  if (focusNode) {
+    if (labelFor !== focusNode) { applyBubbleLabel(focusNode); labelFor = focusNode; }
+    const s = Math.max(0.05, focusNode.rCur / HOVER_R);
+    const bs = focusNode.rCur >= HOVER_R - 0.5 ? 1 : s;
+    bubbleLabel.setAttribute("transform",
+      `translate(${focusNode.x.toFixed(1)},${focusNode.y.toFixed(1)}) scale(${bs.toFixed(3)})`);
+  } else labelFor = null;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
