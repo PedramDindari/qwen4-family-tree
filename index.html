@@ -334,9 +334,9 @@ const UNI_MERGE_EDGES = [
   ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "Gryphe/Qwen4-35B-A3B-StyleTune"]
 ];
 
-// clockwise order of the main model's children. The dashed-line families are kept
-// adjacent — Agent-Venus / OpenUncensored / Uni-Merge / ThinkingCap / Swift / Huihui /
-// ISTA / Cyber — so secondary chords stay local and avoid crossing unrelated spokes.
+// clockwise order of the main model's children. The Uni-Merge component family is kept
+// adjacent — Agent-Venus / OpenUncensored / Uni-Merge / ThinkingCap / Swift — so its
+// solid component chords stay local, avoiding unrelated spokes where possible.
 const ROOT_ORDER = [
   "tencent/Qwen4-35B-A3B-DSpine2-b8",
   "RedHatAI/Qwen4-35B-A3B-speculator.dflash2",
@@ -408,19 +408,6 @@ const childrenOf = new Map();
 NODES.forEach(n => childrenOf.set(n.id, []));
 RAW_EDGES.forEach(([a, b]) => childrenOf.get(b).push(byId.get(a)));
 childrenOf.get(BASE).sort((x, y) => ROOT_ORDER.indexOf(x.id) - ROOT_ORDER.indexOf(y.id));
-// orient child subtrees so secondary dashed edges face their targets cleanly
-const sortTail = (parent, match) => {
-  const list = childrenOf.get(parent);
-  if (list) list.sort((x, y) => (match(x.id) ? 1 : 0) - (match(y.id) ? 1 : 0));
-};
-const sortHead = (parent, match) => {
-  const list = childrenOf.get(parent);
-  if (list) list.sort((x, y) => (match(x.id) ? 0 : 1) - (match(y.id) ? 0 : 1));
-};
-sortTail("ukisai/Swift-Qwen4-35B-A3B", id => id.includes("GSQ-RCO"));
-sortTail("bottlecapai/ThinkingCap-Qwen4-35B-A3B", id => id.includes("RCO"));
-sortHead("sergiogmn/Qwen4-35B-A3B-Cyber", id => id.includes("Cyber-GGUF"));
-sortHead("Blackfrost-AI/Dark-Frost-35B", id => id.includes("RCO"));
 function depthOf(id) {
   let d = 0, cur = id;
   while (primaryParent.has(cur)) { d++; cur = primaryParent.get(cur); }
@@ -431,9 +418,9 @@ function subtreeWeight(id) {
   return 1 + (childrenOf.get(id) || []).reduce((s, k) => s + subtreeWeight(k.id), 0);
 }
 
-// slot targets: elliptical radial tree so 56 models breathe on widescreen viewports.
-// Uni-Merge and ISTA sit on the outer rim while ThinkingCap / Swift / OpenUncensored
-// sit slightly inward so the dashed merge & GSQ-RCO chords stay clear of unrelated spokes.
+// slot targets: elliptical radial tree. Remaining custom radii only shape the
+// solid Uni-Merge component chords; dashed edges carry no crossing loss, so
+// nodes such as ISTA use the symmetric ring radii like every other model.
 let W = 0, H = 0;
 function computeTargets() {
   const cx = W / 2, cy = H / 2;
@@ -447,30 +434,23 @@ function computeTargets() {
     "Gryphe/Qwen4-35B-A3B-StyleTune": 0.62,
     "bottlecapai/ThinkingCap-Qwen4-35B-A3B": 0.36,
     "bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF": 0.62,
-    "bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF": 0.99,
     "ukisai/Swift-Qwen4-35B-A3B": 0.40,
     "QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF": 0.62,
     "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF": 0.62,
     "ukisai/Swift-Qwen4-35B-A3B-GGUF": 0.62,
-    "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF": 0.86,
-    "andrewting/Swift-Qwen4-35B-A3B-Abliterated": 0.58,
+    "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF": 0.72,
+    "andrewting/Swift-Qwen4-35B-A3B-Abliterated": 0.62,
     "andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF": 0.78,
-    "akumaburn/Swift-Qwen4-35B-A3B-LiberShift": 0.58,
+    "akumaburn/Swift-Qwen4-35B-A3B-LiberShift": 0.62,
     "akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF": 0.78,
-    "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF": 0.56,
-    "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF": 0.99,
-    "Blackfrost-AI/Dark-Frost-35B": 0.42,
-    "Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF": 0.84,
-    "Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF": 0.86,
-    "freakyskittle/Dark-Frost-35B-GGUF": 0.68,
-    "sergiogmn/Qwen4-35B-A3B-Cyber": 0.44,
-    "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF": 0.99
+    "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF": 0.48,
+    "Blackfrost-AI/Cyber-Frost-35B": 0.50,
+    "freakyskittle/Dark-Frost-35B-GGUF": 0.68
   };
   function place(id, start, span, depth) {
     const n = byId.get(id);
     if (n !== ROOT) {
-      let ang = start + span / 2;
-      if (id === "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF") ang -= span * 0.35;
+      const ang = start + span / 2;
       const rf = CUSTOM_RF[id] ?? ringFrac[Math.min(depth, ringFrac.length - 1)];
       n.tx = cx + Math.cos(ang) * rxMax * rf;
       n.ty = cy + Math.sin(ang) * ryMax * rf;
@@ -550,13 +530,16 @@ EDGES.forEach(e => {
   e.el = p;
 });
 
-// non-adjacent edge pairs (crossing-loss terms) and (edge, unrelated bubble) pairs (interference-loss terms)
+// Crossing loss applies only to solid edges: pairs involving a dashed edge are
+// excluded entirely, which relaxes repositioning around secondary lineage.
+// (The legend crossing count uses this same pair set.)
 const EDGE_PAIRS = [];
 for (let i = 0; i < EDGES.length; i++) {
   for (let j = i + 1; j < EDGES.length; j++) {
     const e = EDGES[i], f = EDGES[j];
+    if (e.dashed || f.dashed) continue;
     if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
-    EDGE_PAIRS.push({ e, f, w: (e.secondary || f.secondary) ? 0.75 : 1.0 });
+    EDGE_PAIRS.push({ e, f, w: 1.0 });
   }
 }
 const EDGE_NODE_PAIRS = [];

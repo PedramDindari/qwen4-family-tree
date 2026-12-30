@@ -31,7 +31,7 @@ The initial targets form a radial tree inside an **ellipse**: the original model
 
 Every animation frame, a live layout objective nudges the graph toward fewer edge crossings and fewer lines passing through unrelated bubbles. It uses smooth surrogate penalties for crossings and line-through-bubble interference, plus bubble collision separation and a gentle spring toward each bubble’s current target. Hovering temporarily pushes nearby bubbles aside; when the pointer leaves, those displaced bubbles ease toward their family targets. Dragging is different: the dragged bubble’s target is updated to its new location, so it remains there after release while the rest of the layout continues to settle and untangle.
 
-The crossing count is shown in the legend. The solver **prefers** fewer crossings; it is a local, animated optimization, so a difficult graph or a temporary hover arrangement can still have crossings.
+Dashed secondary edges are excluded from the crossing loss altogether, so they do not force bubbles into asymmetric positions just to untangle those chords; the crossing objective applies to solid edges only. The crossing count in the legend likewise counts solid-edge crossings only. The solver still **prefers** fewer crossings among solid edges, but it is a local, animated optimization, so a difficult graph or a temporary hover arrangement can still have crossings.
 
 ## Models
 
