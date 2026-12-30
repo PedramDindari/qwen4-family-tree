@@ -119,3 +119,4 @@ The visualization is a single self-contained HTML file with no build step or ext
 - **Live page:** https://pedramdindari.github.io/qwen4-family-tree/
 - **Source:** [`index.html`](./index.html)
 - **Hugging Face:** click any bubble to open that model’s repository.
+- **Icon:** the Qwen logo (favicon and above) is from [LobeHub Icons](https://lobehub.com/icons) ([lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)).
