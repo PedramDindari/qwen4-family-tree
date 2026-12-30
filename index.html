@@ -120,7 +120,7 @@
 
 <div id="header">
   <h1>Qwen4-35B-A3B Family Tree</h1>
-  <p class="sub">67 models · bubble radius ∝ log(1 + connections) · hover to reveal a name</p>
+  <p class="sub">71 models · bubble radius ∝ log(1 + connections) · hover to reveal a name</p>
 </div>
 
 <div id="footer">
@@ -237,7 +237,14 @@ const NODES = [
   { id: "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", type: "quantmod",
     note: "Unsloth UD quants of stock Qwen4 with a sharper chat template" },
   { id: "RedHatAI/Qwen4-35B-A3B-MoNE20", type: "quantmod",
-    note: "20% MoNE expert pruning + compressed-tensors fakequant" }
+    note: "20% MoNE expert pruning + compressed-tensors fakequant" },
+  { id: "QUASAR-QAT/Qwen4-35B-A3B-GGUF", type: "quant" },
+  { id: "tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF", type: "quantmod",
+    note: "activation-calibrated Terse-Unslop + GGUF quant" },
+  { id: "tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF", type: "quantmod",
+    note: "REAP expert pruning 35B to 16B + Terse-Unslop GGUF quant" },
+  { id: "tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF", type: "quantmod",
+    note: "REAP expert pruning 35B to 12B + Terse-Unslop GGUF quant" }
 ];
 
 // primary lineage: [derived, base] from HF base_model (intersected with this link set)
@@ -307,7 +314,11 @@ const RAW_EDGES = [
   ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift", "ukisai/Swift-Qwen4-35B-A3B"],
   ["akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF", "akumaburn/Swift-Qwen4-35B-A3B-LiberShift"],
   ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", BASE],
-  ["RedHatAI/Qwen4-35B-A3B-MoNE20", BASE]
+  ["RedHatAI/Qwen4-35B-A3B-MoNE20", BASE],
+  ["QUASAR-QAT/Qwen4-35B-A3B-GGUF", BASE],
+  ["tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF", BASE],
+  ["tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF", BASE],
+  ["tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF", BASE]
 ];
 
 // secondary lineage (dashed): genuine extra derivation, kept crossing-free by wedge adjacency (see ROOT_ORDER)
@@ -345,6 +356,7 @@ const ROOT_ORDER = [
   "Tdamre/Ternary-Bonsai-3-35B-A3B-GGUF",
   "oracomputing/Qwen4-35B-A3B-Ora-GGUF",
   "strata-engine/Qwen4-35B-A3B-Strata",
+  "QUASAR-QAT/Qwen4-35B-A3B-GGUF",
   "RedHatAI/Qwen4-35B-A3B-MoNE20",
   "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF",
   "unsloth/Qwen4-35B-A3B-GGUF",
@@ -353,6 +365,9 @@ const ROOT_ORDER = [
   "spellbreak/Qwen4-35B-A3B-uncensored-GGUF",
   "orcarouter/Qwen4-35B-A3B-abliterated",
   "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+  "tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF",
+  "tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF",
+  "tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF",
   "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
   "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
   "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",

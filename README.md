@@ -4,7 +4,7 @@
 
 [Open the interactive visualization](https://pedramdindari.github.io/qwen4-family-tree/)
 
-Qwen4-35B-A3B is one of the model families the community has experimented with most heavily. This visualization maps **67 notable models and variants**—fine-tunes, merges, quantizations, and drafters—and how they relate. It is a curated snapshot of models linked here, **not a complete catalog** of the Qwen4 family.
+Qwen4-35B-A3B is one of the model families the community has experimented with most heavily. This visualization maps **71 notable models and variants**—fine-tunes, merges, quantizations, and drafters—and how they relate. It is a curated snapshot of models linked here, **not a complete catalog** of the Qwen4 family.
 
 ## Read the graph
 
@@ -36,7 +36,7 @@ Dashed secondary edges are excluded from the crossing loss altogether, so they d
 
 ## Models
 
-All 67 models shown in the visualization, sorted by all-time Hugging Face downloads.
+All 71 models shown in the visualization, sorted by all-time Hugging Face downloads.
 
 | Name | Creator | Downloads (all time) |
 |---|---|---:|
@@ -59,6 +59,7 @@ All 67 models shown in the visualization, sorted by all-time Hugging Face downlo
 | [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | [Qwen](https://huggingface.co/Qwen) | 600,651 |
 | [Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) | [OS-Software](https://huggingface.co/OS-Software) | 581,187 |
 | [Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF) | [AtomicChat](https://huggingface.co/AtomicChat) | 450,084 |
+| [Qwen4-35B-A3B-GGUF](https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-GGUF) | [QUASAR-QAT](https://huggingface.co/QUASAR-QAT) | 446,625 |
 | [Qwen4-35B-A3B-Unbound-Strata](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata) | [nokeepai](https://huggingface.co/nokeepai) | 312,045 |
 | [Qwen4-35B-A3B-Ora-GGUF](https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF) | [oracomputing](https://huggingface.co/oracomputing) | 231,203 |
 | [Agent-Venus-35BA3B-GGUF](https://huggingface.co/bartowski/Agent-Venus-35BA3B-GGUF) | [bartowski](https://huggingface.co/bartowski) | 229,364 |
@@ -77,9 +78,12 @@ All 67 models shown in the visualization, sorted by all-time Hugging Face downlo
 | [Uni-Merge-Qwen4-35B-A3B-General-10in1](https://huggingface.co/inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1) | [inclusionAI](https://huggingface.co/inclusionAI) | 14,320 |
 | [Qwen4-35B-A3B-Thinkingless-GGUF](https://huggingface.co/Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF) | [Ash-Eriga](https://huggingface.co/Ash-Eriga) | 12,721 |
 | [Swift-Qwen4-35B-A3B](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) | [ukisai](https://huggingface.co/ukisai) | 11,987 |
+| [Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF](https://huggingface.co/tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF) | [tenet-lab](https://huggingface.co/tenet-lab) | 11,159 |
 | [Agent-Venus-35BA3B-GGUF](https://huggingface.co/netprojects/Agent-Venus-35BA3B-GGUF) | [netprojects](https://huggingface.co/netprojects) | 11,110 |
+| [Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF](https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF) | [tenet-lab](https://huggingface.co/tenet-lab) | 10,514 |
 | [Qwen4-35B-A3B-Unbound-Lucid-GGUF](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-GGUF) | [banyohavlusu23](https://huggingface.co/banyohavlusu23) | 10,217 |
 | [Qwen4-35B-A3B-Unbound](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound) | [nokeepai](https://huggingface.co/nokeepai) | 10,216 |
+| [Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF](https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF) | [tenet-lab](https://huggingface.co/tenet-lab) | 9,602 |
 | [Tess-4.5-Qwen4-35B-A3B-GGUF](https://huggingface.co/migtissera/Tess-4.5-Qwen4-35B-A3B-GGUF) | [migtissera](https://huggingface.co/migtissera) | 8,768 |
 | [Dark-Frost-35B-GGUF](https://huggingface.co/freakyskittle/Dark-Frost-35B-GGUF) | [freakyskittle](https://huggingface.co/freakyskittle) | 8,721 |
 | [Agent-Venus-35BA3B](https://huggingface.co/inclusionAI/Agent-Venus-35BA3B) | [inclusionAI](https://huggingface.co/inclusionAI) | 7,776 |
