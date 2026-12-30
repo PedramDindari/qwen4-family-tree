@@ -15,7 +15,7 @@ Qwen4-35B-A3B is one of the model families the community has experimented with m
 - **Grey** — draft models used for speculative decoding.
 - **Shimmering gold halo** — the repository includes a standalone LoRA/adapter weight file no larger than 1 GiB; the model bubble itself may be a full model or a quantization.
 - **Solid edges** — primary base-to-derived relationships, generally from Hugging Face `base_model` metadata.
-- **Dashed edges** — additional relationships, such as a merge input or a shared/related quantization lineage. These are useful context, not necessarily the primary parent.
+- **Dashed edges** — additional relationships, such as a shared/related quantization lineage. These are useful context, not necessarily the primary parent. Uni-Merge's component edges are primary solid connections, drawn and treated like other primary edges.
 
 A bubble’s radius grows with the logarithm of its number of direct connections (`log(1 + degree)`), so highly connected models stand out without overwhelming the rest of the graph. Model names are hidden until you hover a bubble.
 

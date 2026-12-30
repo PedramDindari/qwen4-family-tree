@@ -313,18 +313,25 @@ const RAW_EDGES = [
 // secondary lineage (dashed): genuine extra derivation, kept crossing-free by wedge adjacency (see ROOT_ORDER)
 const SECONDARY_EDGES = [
   ["sergiogmn/Qwen4-35B-A3B-Cyber-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
-  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "ukisai/Swift-Qwen4-35B-A3B"],
-  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "inclusionAI/Agent-Venus-35BA3B"],
   ["huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", "ukisai/Swift-Qwen4-35B-A3B"],
   ["huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
-  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "bottlecapai/ThinkingCap-Qwen4-35B-A3B"],
-  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "Gryphe/Qwen4-35B-A3B-StyleTune"],
   ["freakyskittle/Cyber-Frost-35B-GGUF", "Blackfrost-AI/Cyber-Frost-35B-DFlash2"],
   ["ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
   ["bottlecapai/ThinkingCap-Qwen4-35B-A3B-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
   ["Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
   ["Cold-ServeLabs/Dark-Frost-35B-GSQ-RCO-GGUF", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"],
   ["peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF", "unsloth/Qwen4-35B-A3B-GGUF"]
+];
+
+// Uni-Merge's connections to its in-set merge components are PRIMARY edges:
+// solid lines taking part in the crossing/interference loss at full weight.
+// They stay out of RAW_EDGES so the tree keeps Uni-Merge's single primary
+// parent (the base model) instead of giving it several tree parents.
+const UNI_MERGE_EDGES = [
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "ukisai/Swift-Qwen4-35B-A3B"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "inclusionAI/Agent-Venus-35BA3B"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "bottlecapai/ThinkingCap-Qwen4-35B-A3B"],
+  ["inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1", "Gryphe/Qwen4-35B-A3B-StyleTune"]
 ];
 
 // clockwise order of the main model's children. The dashed-line families are kept
@@ -387,10 +394,10 @@ function addEdges(list, secondary) {
     const na = byId.get(a), nb = byId.get(b);
     if (!na || !nb) throw new Error("Unknown node in edge: " + a + " -> " + b);
     na.neighbors.add(b); nb.neighbors.add(a);
-    return { a: na, b: nb, secondary };
+    return { a: na, b: nb, secondary, dashed: secondary };
   });
 }
-const EDGES = [...addEdges(RAW_EDGES, false), ...addEdges(SECONDARY_EDGES, true)];
+const EDGES = [...addEdges(RAW_EDGES, false), ...addEdges(UNI_MERGE_EDGES, false), ...addEdges(SECONDARY_EDGES, true)];
 NODES.forEach(n => { n.degree = n.neighbors.size; n.r = BASE_SCALE * Math.log(1 + n.degree); n.rCur = n.r; });
 const ROOT = byId.get(BASE);
 
@@ -535,10 +542,10 @@ svg.append(edgeLayer, nodeLayer, labelLayer);
 
 EDGES.forEach(e => {
   const p = document.createElementNS(SVG_NS, "line");
-  p.setAttribute("class", "edge" + (e.secondary ? " secondary" : ""));
+  p.setAttribute("class", "edge" + (e.dashed ? " secondary" : ""));
   p.setAttribute("stroke", LINE_COLORS[e.a.type]);
-  p.setAttribute("stroke-width", e.secondary ? "1.9" : "2.8");
-  p.setAttribute("stroke-opacity", e.secondary ? "0.45" : "0.62");
+  p.setAttribute("stroke-width", e.dashed ? "1.9" : "2.8");
+  p.setAttribute("stroke-opacity", e.dashed ? "0.45" : "0.62");
   edgeLayer.appendChild(p);
   e.el = p;
 });
@@ -779,7 +786,7 @@ function setHover(n) {
     const on = active && (e.a === active || e.b === active);
     const touched = active && (e.a.neighbors.has(active.id) || e.b.neighbors.has(active.id));
     e.el.setAttribute("stroke-opacity", on ? "1" : (touched ? "0.68" : "0.28"));
-    e.el.setAttribute("stroke-width", on ? "4.0" : (e.secondary ? "1.9" : "2.8"));
+    e.el.setAttribute("stroke-width", on ? "4.0" : (e.dashed ? "1.9" : "2.8"));
     e.el.style.filter = on ? "url(#edge-glow)" : "";
   });
   NODES.forEach(m => {
