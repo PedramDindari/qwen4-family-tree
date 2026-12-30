@@ -24,7 +24,7 @@ A bubble’s radius grows with the logarithm of its number of direct connections
 - **Hover** over a bubble to smoothly grow it to a shared focus size and reveal its name and type *inside* the circle. Nearby bubbles move aside to make room.
 - **Click** a bubble to open its Hugging Face page in a new tab.
 - **Drag** a bubble to reposition it. Releasing keeps the new location as that bubble’s target position; it does **not** automatically return to its original family position.
-- **On mobile or touchscreen browsers** (detected from touch capability/mobile user agent, not screen shape), every bubble uses one shared size sized to the available graph area, laid out in family order on a grid so they fit without overlap, and every label stays visible — as if all bubbles were hovered at once. Touch labels are shortened to just the model name after `/` (no creator, type, or note text).
+- **On mobile or touchscreen browsers** (detected from touch capability/mobile user agent, not screen shape), the whole canvas is zoomable: **pinch** to zoom in/out around your fingers, and **drag** to pan the canvas (dragging never moves bubbles). **Tap** a bubble to open its Hugging Face page. Touch labels are shortened to just the model name after `/` (no creator, type, or note text), and a label is shown only while its bubble is large enough on screen — zoom in and labels appear, zoom back out and they hide; the canvas transform scales the text, so fonts never resize.
 
 ## Layout and untangling
 
@@ -32,7 +32,7 @@ The initial targets form a radial tree inside an **ellipse**: the original model
 
 Every animation frame, a live layout objective nudges the graph toward fewer edge crossings and fewer lines passing through unrelated bubbles. It uses smooth surrogate penalties for crossings and line-through-bubble interference, plus bubble collision separation and a gentle spring toward each bubble’s current target. Hovering temporarily pushes nearby bubbles aside; when the pointer leaves, those displaced bubbles ease toward their family targets. Dragging is different: the dragged bubble’s target is updated to its new location, so it remains there after release while the rest of the layout continues to settle and untangle.
 
-Dashed secondary edges are excluded from the crossing loss altogether, so they do not force bubbles into asymmetric positions just to untangle those chords; the crossing objective applies to solid edges only. The crossing count in the legend likewise counts solid-edge crossings only. The solver still **prefers** fewer crossings among solid edges, but it is a local, animated optimization, so a difficult graph or a temporary hover arrangement can still have crossings.
+Dashed secondary edges are excluded from the crossing loss altogether, so they do not force bubbles into asymmetric positions just to untangle those chords; the crossing objective applies to solid edges only. The crossing count in the legend likewise counts solid-edge crossings only. The solver still **prefers** fewer crossings among solid edges, but it is a local, animated optimization, so a difficult graph or a temporary hover arrangement can still have crossings. On mobile/touchscreen, the tree is laid out in a world matching the aspect ratio of the area between the header and footer overlays (like on desktop) and fitted into that area, so pinch-zooming reveals it at desktop-like proportions instead of squeezing it into the small viewport.
 
 ## Models
 

@@ -393,8 +393,10 @@ const COLORS = { main: "#2ecc71", finetune: "#4698ff", quant: "#ff5c62", quantmo
 const LINE_COLORS = { main: "#6ee7a8", finetune: "#8cc4ff", quant: "#ff9aa0", quantmod: "#c4a0d4", drafter: "#cbd5e1" };
 const HOVER_R = 60;          // common hovered radius for every bubble
 // Touch/mobile mode is detected only from touch capability or a mobile user
-// agent — deliberately not from aspect ratio. In this mode every bubble is
-// treated as hovered: one shared radius for all, with every label visible.
+// agent — deliberately not from aspect ratio. In this mode the radial tree
+// lives in a world matching the viewing aspect ratio, fitted to the screen and can be
+// pinch-zoomed and panned (one-finger drag moves the canvas, not bubbles).
+// Labels show only when a bubble is large enough on screen (see tick()).
 const TOUCH_MODE = (() => {
   try {
     const nav = typeof navigator !== "undefined" ? navigator : null;
@@ -405,18 +407,18 @@ const TOUCH_MODE = (() => {
     return !!(hasTouch || isMobileUA);
   } catch (e) { return false; }
 })();
-let uniformR = HOVER_R;
-function activeR() { return TOUCH_MODE ? uniformR : HOVER_R; }
-function computeUniformR(w, h) {
-  if (!TOUCH_MODE) return HOVER_R;
-  // Grid-cell sizing: one cell per bubble across the stage area.
-  const perNode = Math.sqrt(Math.max(w, 1) * Math.max(h, 1) / NODES.length);
-  let r = (perNode - GAP) / 2;
-  const cols = Math.max(1, Math.floor(w / (2 * r + GAP)));
-  const rows = Math.ceil(NODES.length / cols);
-  r = Math.min(r, (h / Math.max(rows, 1) - GAP) / 2);
-  return Math.max(12, Math.min(HOVER_R, r));
-}
+const WORLD_AREA = 1280 * 800;
+let worldW = 1280, worldH = 800;
+const LABEL_MIN_SCREEN_R = 24;   // hide touch labels below this on-screen radius
+let viewZoom = 1, viewX = 0, viewY = 0, fitZoom = 1;
+function activeR() { return HOVER_R; }
+function labelRFor(n) { return TOUCH_MODE ? Math.max(n.r, 22) : HOVER_R; }
+try {
+  if (TOUCH_MODE && typeof document !== "undefined" && document.querySelector) {
+    const sub = document.querySelector(".sub");
+    if (sub) sub.textContent = "pinch to zoom · drag to move canvas · tap to open on Hugging Face";
+  }
+} catch (e) { /* subtitle swap is cosmetic */ }
 const BASE_SCALE = 10.6;     // radius = BASE_SCALE * log(1 + degree)
 const GAP = 5.5;
 const CROSS_K = 6.0;         // sharpness of the smooth crossing-loss sigmoid
@@ -463,28 +465,13 @@ function subtreeWeight(id) {
 // nodes such as ISTA use the symmetric ring radii like every other model.
 let W = 0, H = 0;
 function computeTargets() {
-  if (TOUCH_MODE) {
-    // Uniform-size grid in DFS order: families stay in contiguous blocks,
-    // and every same-size bubble (with its label) fits without overlap.
-    const order = [];
-    (function walk(id) {
-      order.push(id);
-      (childrenOf.get(id) || []).forEach(c => walk(c.id));
-    })(BASE);
-    const cols = Math.max(1, Math.floor(W / (2 * uniformR + GAP)));
-    const rows = Math.ceil(order.length / cols);
-    const cellW = W / cols, cellH = H / Math.max(rows, 1);
-    order.forEach((id, idx) => {
-      const n = byId.get(id);
-      const col = idx % cols, row = Math.floor(idx / cols);
-      n.tx = cellW * (col + 0.5);
-      n.ty = cellH * (row + 0.5);
-    });
-    return;
-  }
-  const cx = W / 2, cy = H / 2;
-  const rxMax = Math.max(140, W / 2 - 42);
-  const ryMax = Math.max(120, H / 2 - 74);
+  // On touch devices the tree is laid out in the aspect-matched world (preserving
+  // its shape at a readable scale); the view transform fits/zooms/pans it.
+  const LW = TOUCH_MODE ? worldW : W;
+  const LH = TOUCH_MODE ? worldH : H;
+  const cx = LW / 2, cy = LH / 2;
+  const rxMax = Math.max(140, LW / 2 - 42);
+  const ryMax = Math.max(120, LH / 2 - 74);
   const ringFrac = [0, 0.56, 0.87, 1.0];
   const CUSTOM_RF = {
     "inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1": 0.99,
@@ -577,7 +564,18 @@ defs.appendChild(loraGlow);
 const edgeLayer = document.createElementNS(SVG_NS, "g");
 const nodeLayer = document.createElementNS(SVG_NS, "g");
 const labelLayer = document.createElementNS(SVG_NS, "g");
-svg.append(edgeLayer, nodeLayer, labelLayer);
+const world = document.createElementNS(SVG_NS, "g");
+world.append(edgeLayer, nodeLayer, labelLayer);
+svg.appendChild(world);
+function applyView() {
+  if (!TOUCH_MODE) return;
+  world.setAttribute("transform", `translate(${viewX.toFixed(1)},${viewY.toFixed(1)}) scale(${viewZoom.toFixed(4)})`);
+}
+function clampView() {
+  viewZoom = Math.max(fitZoom * 0.6, Math.min(4, viewZoom));
+  viewX = Math.max(-worldW * viewZoom + 80, Math.min(W - 80, viewX));
+  viewY = Math.max(-worldH * viewZoom + 80, Math.min(H - 80, viewY));
+}
 
 EDGES.forEach(e => {
   const p = document.createElementNS(SVG_NS, "line");
@@ -635,6 +633,12 @@ NODES.forEach(n => {
   nodeLayer.appendChild(g);
   n.el = g; n.circle = c; n.halo = halo; n.loraHalo = loraHalo;
 
+  if (TOUCH_MODE) {
+    // Touch: the svg-level handlers below pan/zoom the canvas and treat a
+    // stationary tap on a bubble as a click. Bubbles themselves never drag.
+    g.setAttribute("data-id", n.id);
+    g.style.cursor = "grab";
+  } else {
   g.addEventListener("pointerenter", () => { if (!dragged) setHover(n); });
   g.addEventListener("pointerleave", () => { if (!dragged) setHover(null); });
   g.addEventListener("pointerdown", ev => {
@@ -656,11 +660,12 @@ NODES.forEach(n => {
       n.x = pt.x; n.y = pt.y; n.tx = pt.x; n.ty = pt.y; n.vx = 0; n.vy = 0;
     }
   });
+  }
 });
 
-// Labels INSIDE bubbles (common radius HOVER_R on desktop; one shared radius
-// on touch/mobile). Each node owns a label group: on desktop only the hovered
-// node's label shows; in touch mode every label shows, as if all are hovered.
+// Labels INSIDE bubbles (common radius HOVER_R on desktop). Each node owns a
+// label group: on desktop only the hovered node's label shows; in touch mode
+// a label shows only when the bubble is large enough on screen (zoom-scaled).
 // Text wraps on '/' and '-' boundaries, shrinking until lines fit the circle
 // chord at their vertical offset; meta + note fill remaining space.
 function makeBubbleLabel() {
@@ -860,6 +865,79 @@ function setHover(n) {
 
 svg.addEventListener("pointerdown", () => { pinned = null; setHover(null); });
 
+// Touch mode: one-finger drag pans the canvas; two-finger pinch zooms around
+// the pinch midpoint; a stationary tap on a bubble opens its HF page.
+if (TOUCH_MODE) {
+  svg.style.touchAction = "none";
+  const pointers = new Map();
+  let tapNode = null, tapStart = null;
+  let pinch0 = null;
+  const toLocal = ev => {
+    const r = svg.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  };
+  const nodeFromEvent = ev => {
+    let el = ev.target;
+    while (el && el !== svg) {
+      if (el.getAttribute && el.getAttribute("data-id")) return byId.get(el.getAttribute("data-id"));
+      el = el.parentNode;
+    }
+    return null;
+  };
+  svg.addEventListener("pointerdown", ev => {
+    const pt = toLocal(ev);
+    pointers.set(ev.pointerId, pt);
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ }
+    if (pointers.size === 1) {
+      tapStart = pt;
+      tapNode = nodeFromEvent(ev);
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      pinch0 = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+        mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+        zoom: viewZoom, x: viewX, y: viewY
+      };
+      tapNode = null;
+    }
+  });
+  svg.addEventListener("pointermove", ev => {
+    if (!pointers.has(ev.pointerId)) return;
+    const pt = toLocal(ev);
+    const prev = pointers.get(ev.pointerId);
+    pointers.set(ev.pointerId, pt);
+    if (pointers.size === 1) {
+      viewX += pt.x - prev.x;
+      viewY += pt.y - prev.y;
+      if (tapStart && Math.hypot(pt.x - tapStart.x, pt.y - tapStart.y) > 10) tapNode = null;
+    } else if (pointers.size === 2 && pinch0) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      // Clamp zoom BEFORE computing the focal pan: using the unclamped zoom
+      // for pan and then clamping zoom made the canvas jump up-left at high zoom.
+      viewZoom = Math.max(fitZoom * 0.6, Math.min(4, pinch0.zoom * dist / pinch0.dist));
+      viewX = mid.x - (pinch0.mid.x - pinch0.x) / pinch0.zoom * viewZoom;
+      viewY = mid.y - (pinch0.mid.y - pinch0.y) / pinch0.zoom * viewZoom;
+      tapNode = null;
+    }
+    clampView();
+    applyView();
+  });
+  const endPointer = ev => {
+    const pt = toLocal(ev);
+    if (pointers.size === 1 && tapNode && tapStart &&
+        Math.hypot(pt.x - tapStart.x, pt.y - tapStart.y) <= 10) {
+      window.open("https://huggingface.co/" + tapNode.id, "_blank", "noopener");
+    }
+    pointers.delete(ev.pointerId);
+    if (pointers.size < 2) pinch0 = null;
+    if (!pointers.size) { tapNode = null; tapStart = null; }
+  };
+  svg.addEventListener("pointerup", endPointer);
+  svg.addEventListener("pointercancel", endPointer);
+}
+
 function resize() {
   const footer = document.getElementById("footer");
   const stage = document.getElementById("stage");
@@ -870,7 +948,24 @@ function resize() {
   stage.style.bottom = `${extraClearance.toFixed(1)}px`;
 
   W = svg.clientWidth; H = svg.clientHeight;
-  uniformR = computeUniformR(W, H);
+  if (TOUCH_MODE) {
+    // World aspect follows the aspect of the area actually available between
+    // the header (top) and footer (bottom) overlays — like desktop, where the
+    // ellipse fills the space between them — keeping the desktop world area
+    // so bubble density/proportions stay familiar.
+    const svgRect = svg.getBoundingClientRect();
+    const headerEl = document.getElementById("header");
+    const availTop = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom - svgRect.top) : 0;
+    const availH = Math.max(200, footerTop - svgRect.top - availTop);
+    const aspect = Math.max(W, 1) / availH;
+    worldW = Math.sqrt(WORLD_AREA * aspect);
+    worldH = WORLD_AREA / worldW;
+    fitZoom = Math.min(W / worldW, availH / worldH);
+    viewZoom = fitZoom;
+    viewX = (W - worldW * viewZoom) / 2;
+    viewY = availTop + (availH - worldH * viewZoom) / 2;
+    applyView();
+  }
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   computeTargets();
   if (!NODES[0].x && !NODES[0].y) NODES.forEach(n => { n.x = n.tx; n.y = n.ty; });
@@ -881,7 +976,7 @@ resize();
 const crossingsEl = document.getElementById("crossings");
 
 function targetR(n) {
-  if (TOUCH_MODE) return activeR();   // every bubble treated as hovered
+  if (TOUCH_MODE) return n.r;   // no hover-grow on touch; zoom handles legibility
   return (n === hovered || (n === pinned && !hovered)) ? activeR() : n.r;
 }
 
@@ -1019,8 +1114,10 @@ function tick() {
       if (immovable(n)) return;
       const r = n.rCur;
       const padY = TOUCH_MODE ? 8 : 58;
-      n.x = Math.max(r + 10, Math.min(W - r - 10, n.x));
-      n.y = Math.max(r + padY, Math.min(H - r - padY, n.y));
+      const LW = TOUCH_MODE ? worldW : W;
+      const LH = TOUCH_MODE ? worldH : H;
+      n.x = Math.max(r + 10, Math.min(LW - r - 10, n.x));
+      n.y = Math.max(r + padY, Math.min(LH - r - padY, n.y));
     });
   }
 
@@ -1045,14 +1142,16 @@ function tick() {
   });
 
   // Labels inside bubbles, scaled with growth so they never spill outside.
-  // Desktop: only the hovered/pinned bubble's label. Touch/mobile: all of them.
+  // Desktop: only the hovered/pinned bubble's label. Touch/mobile: a label
+  // shows only when the bubble's on-screen radius (world radius x zoom) is
+  // large enough to read; the canvas transform scales the text itself.
   const focusNode = hovered || pinned;
-  const R = activeR();
   NODES.forEach(n => {
     const obj = n.labelObj;
-    const show = TOUCH_MODE || n === focusNode;
+    const show = TOUCH_MODE ? (n.rCur * viewZoom >= LABEL_MIN_SCREEN_R) : n === focusNode;
     obj.g.classList.toggle("visible", show);
     if (!show) return;
+    const R = labelRFor(n);
     if (obj.layoutR === null || Math.abs(obj.layoutR - R) > 0.5) {
       applyBubbleLabel(n, obj, R);
       obj.layoutR = R;
