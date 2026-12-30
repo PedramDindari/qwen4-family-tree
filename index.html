@@ -377,6 +377,31 @@ const ROOT_ORDER = [
 const COLORS = { main: "#2ecc71", finetune: "#4698ff", quant: "#ff5c62", quantmod: "#a879b0", drafter: "#9aa6b6" };
 const LINE_COLORS = { main: "#6ee7a8", finetune: "#8cc4ff", quant: "#ff9aa0", quantmod: "#c4a0d4", drafter: "#cbd5e1" };
 const HOVER_R = 60;          // common hovered radius for every bubble
+// Touch/mobile mode is detected only from touch capability or a mobile user
+// agent — deliberately not from aspect ratio. In this mode every bubble is
+// treated as hovered: one shared radius for all, with every label visible.
+const TOUCH_MODE = (() => {
+  try {
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    if (!nav) return false;
+    const hasTouch = (nav.maxTouchPoints || 0) > 0 ||
+      (typeof window !== "undefined" && "ontouchstart" in window);
+    const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || "");
+    return !!(hasTouch || isMobileUA);
+  } catch (e) { return false; }
+})();
+let uniformR = HOVER_R;
+function activeR() { return TOUCH_MODE ? uniformR : HOVER_R; }
+function computeUniformR(w, h) {
+  if (!TOUCH_MODE) return HOVER_R;
+  // Grid-cell sizing: one cell per bubble across the stage area.
+  const perNode = Math.sqrt(Math.max(w, 1) * Math.max(h, 1) / NODES.length);
+  let r = (perNode - GAP) / 2;
+  const cols = Math.max(1, Math.floor(w / (2 * r + GAP)));
+  const rows = Math.ceil(NODES.length / cols);
+  r = Math.min(r, (h / Math.max(rows, 1) - GAP) / 2);
+  return Math.max(12, Math.min(HOVER_R, r));
+}
 const BASE_SCALE = 10.6;     // radius = BASE_SCALE * log(1 + degree)
 const GAP = 5.5;
 const CROSS_K = 6.0;         // sharpness of the smooth crossing-loss sigmoid
@@ -423,6 +448,25 @@ function subtreeWeight(id) {
 // nodes such as ISTA use the symmetric ring radii like every other model.
 let W = 0, H = 0;
 function computeTargets() {
+  if (TOUCH_MODE) {
+    // Uniform-size grid in DFS order: families stay in contiguous blocks,
+    // and every same-size bubble (with its label) fits without overlap.
+    const order = [];
+    (function walk(id) {
+      order.push(id);
+      (childrenOf.get(id) || []).forEach(c => walk(c.id));
+    })(BASE);
+    const cols = Math.max(1, Math.floor(W / (2 * uniformR + GAP)));
+    const rows = Math.ceil(order.length / cols);
+    const cellW = W / cols, cellH = H / Math.max(rows, 1);
+    order.forEach((id, idx) => {
+      const n = byId.get(id);
+      const col = idx % cols, row = Math.floor(idx / cols);
+      n.tx = cellW * (col + 0.5);
+      n.ty = cellH * (row + 0.5);
+    });
+    return;
+  }
   const cx = W / 2, cy = H / 2;
   const rxMax = Math.max(140, W / 2 - 42);
   const ryMax = Math.max(120, H / 2 - 74);
@@ -599,40 +643,48 @@ NODES.forEach(n => {
   });
 });
 
-// hover label INSIDE the grown bubble (common radius HOVER_R for every bubble):
-// name wrapped on '/' and '-' boundaries, shrinking until every line fits the
-// circle chord at its vertical offset; meta + note fill remaining space.
-const bubbleLabel = document.createElementNS(SVG_NS, "g");
-bubbleLabel.setAttribute("class", "label-pill");
-function labelTextEl(fill, weight, strokeW) {
-  const t = document.createElementNS(SVG_NS, "text");
-  t.setAttribute("fill", fill);
-  t.setAttribute("font-weight", weight);
-  t.setAttribute("text-anchor", "middle");
-  t.setAttribute("stroke", "rgba(255,255,255,0.55)");
-  t.setAttribute("stroke-width", strokeW);
-  t.setAttribute("paint-order", "stroke");
-  bubbleLabel.appendChild(t);
-  return t;
-}
-function tspanPool(textEl, count) {
-  const pool = [];
-  for (let i = 0; i < count; i++) {
-    const ts = document.createElementNS(SVG_NS, "tspan");
-    ts.style.display = "none";
-    textEl.appendChild(ts);
-    pool.push(ts);
+// Labels INSIDE bubbles (common radius HOVER_R on desktop; one shared radius
+// on touch/mobile). Each node owns a label group: on desktop only the hovered
+// node's label shows; in touch mode every label shows, as if all are hovered.
+// Text wraps on '/' and '-' boundaries, shrinking until lines fit the circle
+// chord at their vertical offset; meta + note fill remaining space.
+function makeBubbleLabel() {
+  const g = document.createElementNS(SVG_NS, "g");
+  g.setAttribute("class", "label-pill");
+  function labelTextEl(fill, weight, strokeW) {
+    const t = document.createElementNS(SVG_NS, "text");
+    t.setAttribute("fill", fill);
+    t.setAttribute("font-weight", weight);
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("stroke", "rgba(255,255,255,0.55)");
+    t.setAttribute("stroke-width", strokeW);
+    t.setAttribute("paint-order", "stroke");
+    g.appendChild(t);
+    return t;
   }
-  return pool;
+  function tspanPool(textEl, count) {
+    const pool = [];
+    for (let i = 0; i < count; i++) {
+      const ts = document.createElementNS(SVG_NS, "tspan");
+      ts.style.display = "none";
+      textEl.appendChild(ts);
+      pool.push(ts);
+    }
+    return pool;
+  }
+  const nameText = labelTextEl("#0a1420", "700", "3");
+  const metaText = labelTextEl("rgba(10,20,32,0.8)", "600", "2.5");
+  const noteText = labelTextEl("rgba(10,20,32,0.68)", "400", "2.5");
+  labelLayer.appendChild(g);
+  return {
+    g, nameText, metaText, noteText,
+    namePool: tspanPool(nameText, 12),
+    metaPool: tspanPool(metaText, 3),
+    notePool: tspanPool(noteText, 6),
+    layoutR: null
+  };
 }
-const nameText = labelTextEl("#0a1420", "700", "3");
-const metaText = labelTextEl("rgba(10,20,32,0.8)", "600", "2.5");
-const noteText = labelTextEl("rgba(10,20,32,0.68)", "400", "2.5");
-const namePool = tspanPool(nameText, 8);
-const metaPool = tspanPool(metaText, 3);
-const notePool = tspanPool(noteText, 6);
-labelLayer.appendChild(bubbleLabel);
-let labelFor = null;
+NODES.forEach(n => { n.labelObj = makeBubbleLabel(); });
 
 let measureCtx = null;
 try {
@@ -682,47 +734,59 @@ function ellipsize(lines, font, maxW) {
   return out;
 }
 
-function layoutBubbleLabel(node) {
-  const R = HOVER_R;
+function layoutBubbleLabel(node, R) {
+  const k = R / HOVER_R;
+  const metaSize = Math.max(4.5, 9 * k), noteSize = Math.max(4, 8 * k);
+  const metaFont = `600 ${metaSize}px sans-serif`, noteFont = `${noteSize}px sans-serif`;
   const chord = off => 2 * Math.sqrt(Math.max(0, R * R - off * off));
   const typeName = { main: "main model", finetune: "fine-tune", quant: "quantization", quantmod: "modified quant", drafter: "drafter" }[node.type];
-  const noteText = [node.hasLora ? "standalone LoRA weights available" : "", node.note].filter(Boolean).join(" · ");
+  // Touch/mobile labels are shortened to just the model name after '/':
+  // no creator, no type line, no note text.
+  const displayName = TOUCH_MODE ? node.id.split("/").slice(1).join("/") : node.id;
+  const noteText = TOUCH_MODE ? "" : [node.hasLora ? "standalone LoRA weights available" : "", node.note].filter(Boolean).join(" · ");
+  const nameWrapW = Math.min(90 * k, 1.3 * R);
+  const metaWrapW = Math.min(80 * k, 1.15 * R);
+  const noteWrapW = Math.min(76 * k, 1.1 * R);
   function tryLayout(size) {
     const nameFont = `700 ${size}px sans-serif`;
-    const nameLines = wrapMeasured(node.id, nameFont, 90);
+    const nameLines = wrapMeasured(displayName, nameFont, nameWrapW);
     // meta line: type only
-    let metaLines = wrapMeasured(typeName, "600 9px sans-serif", 80);
-    if (metaLines.length > 2) metaLines = ellipsize(metaLines.slice(0, 2), "600 9px sans-serif", 80);
-    let noteLines = noteText ? wrapMeasured(noteText, "8px sans-serif", 76) : [];
+    let metaLines = TOUCH_MODE ? [] : wrapMeasured(typeName, metaFont, metaWrapW);
+    if (metaLines.length > 2) metaLines = ellipsize(metaLines.slice(0, 2), metaFont, metaWrapW);
+    let noteLines = noteText ? wrapMeasured(noteText, noteFont, noteWrapW) : [];
     const fullNoteLines = noteLines.length;
-    const nameLH = size * 1.18, metaLH = 10.5, noteLH = 9.5;
+    const nameLH = size * 1.18, metaLH = metaSize * 1.17, noteLH = noteSize * 1.19;
+    const gap = 3 * k;
     const heightOf = nl => nameLines.length * nameLH +
-      (metaLines.length ? 3 + metaLines.length * metaLH : 0) +
-      (nl.length ? 3 + nl.length * noteLH : 0);
+      (metaLines.length ? gap + metaLines.length * metaLH : 0) +
+      (nl.length ? gap + nl.length * noteLH : 0);
     let blockH = heightOf(noteLines);
     let dropped = false;
     // keep at least 2 note lines when a note exists; shrink the name font instead
-    const minNote = Math.min(2, fullNoteLines);
-    while (noteLines.length > minNote && blockH > 102) { noteLines.pop(); dropped = true; blockH = heightOf(noteLines); }
+    // (on tiny touch bubbles the note may drop entirely so the name itself fits)
+    const minNote = R < 40 ? 0 : Math.min(2, fullNoteLines);
+    while (noteLines.length > minNote && blockH > 1.7 * R) { noteLines.pop(); dropped = true; blockH = heightOf(noteLines); }
     if (noteLines.length < fullNoteLines) dropped = true;
-    if (dropped && noteLines.length) noteLines = ellipsize(noteLines, "8px sans-serif", 76);
-    let ok = blockH <= 108, cursor = -blockH / 2;
+    if (dropped && noteLines.length) noteLines = ellipsize(noteLines, noteFont, noteWrapW);
+    let ok = blockH <= 1.8 * R, cursor = -blockH / 2;
     const check = (lines, font, lh) => {
       for (const ln of lines) {
-        if (textWidth(ln, font) > chord(Math.abs(cursor + lh / 2)) - 6) ok = false;
+        if (textWidth(ln, font) > chord(Math.abs(cursor + lh / 2)) - 6 * k) ok = false;
         cursor += lh;
       }
     };
     check(nameLines, nameFont, nameLH);
-    if (metaLines.length) { cursor += 3; check(metaLines, "600 9px sans-serif", metaLH); }
-    if (noteLines.length) { cursor += 3; check(noteLines, "8px sans-serif", noteLH); }
-    return { ok, size, nameLines, metaLines, noteLines, blockH, nameLH, metaLH, noteLH };
+    if (metaLines.length) { cursor += gap; check(metaLines, metaFont, metaLH); }
+    if (noteLines.length) { cursor += gap; check(noteLines, noteFont, noteLH); }
+    return { ok, size, metaSize, noteSize, nameLines, metaLines, noteLines, blockH, nameLH, metaLH, noteLH, gap };
   }
   let chosen = null;
-  for (let size = 12.5; size >= 8.4; size -= 0.5) {
+  const minSize = Math.max(3.2, 8.4 * k);
+  for (let size = 12.5 * k; size >= minSize; size -= Math.max(0.25, 0.5 * k)) {
     chosen = tryLayout(size);
     if (chosen.ok) break;
   }
+  if (!chosen) chosen = tryLayout(minSize);
   return chosen;
 }
 
@@ -741,20 +805,20 @@ function setPoolLines(pool, textEl, lines, fontSize, firstBaseline, lh) {
   });
 }
 
-function applyBubbleLabel(node) {
-  const L = layoutBubbleLabel(node);
+function applyBubbleLabel(node, obj, R) {
+  const L = layoutBubbleLabel(node, R);
   let cursor = -L.blockH / 2;
-  setPoolLines(namePool, nameText, L.nameLines, L.size, cursor + L.size * 0.85, L.nameLH);
+  setPoolLines(obj.namePool, obj.nameText, L.nameLines, L.size, cursor + L.size * 0.85, L.nameLH);
   cursor += L.nameLines.length * L.nameLH;
   if (L.metaLines.length) {
-    cursor += 3;
-    setPoolLines(metaPool, metaText, L.metaLines, 9, cursor + 9 * 0.85, L.metaLH);
+    cursor += L.gap;
+    setPoolLines(obj.metaPool, obj.metaText, L.metaLines, L.metaSize, cursor + L.metaSize * 0.85, L.metaLH);
     cursor += L.metaLines.length * L.metaLH;
-  } else setPoolLines(metaPool, metaText, [], 9, 0, L.metaLH);
+  } else setPoolLines(obj.metaPool, obj.metaText, [], L.metaSize, 0, L.metaLH);
   if (L.noteLines.length) {
-    cursor += 3;
-    setPoolLines(notePool, noteText, L.noteLines, 8, cursor + 8 * 0.85, L.noteLH);
-  } else setPoolLines(notePool, noteText, [], 8, 0, L.noteLH);
+    cursor += L.gap;
+    setPoolLines(obj.notePool, obj.noteText, L.noteLines, L.noteSize, cursor + L.noteSize * 0.85, L.noteLH);
+  } else setPoolLines(obj.notePool, obj.noteText, [], L.noteSize, 0, L.noteLH);
 }
 
 function clientToSvg(cx, cy) {
@@ -764,7 +828,8 @@ function clientToSvg(cx, cy) {
 
 function setHover(n) {
   hovered = n;
-  const active = n || pinned;
+  // Touch/mobile: every bubble is treated as hovered, so no single-bubble dimming.
+  const active = TOUCH_MODE ? null : (n || pinned);
   EDGES.forEach(e => {
     const on = active && (e.a === active || e.b === active);
     const touched = active && (e.a.neighbors.has(active.id) || e.b.neighbors.has(active.id));
@@ -776,7 +841,6 @@ function setHover(n) {
     const bright = active && (m === active || m.neighbors.has(active.id));
     m.el.style.opacity = active && !bright ? "0.42" : "1";
   });
-  bubbleLabel.classList.toggle("visible", !!active);
 }
 
 svg.addEventListener("pointerdown", () => { pinned = null; setHover(null); });
@@ -791,6 +855,7 @@ function resize() {
   stage.style.bottom = `${extraClearance.toFixed(1)}px`;
 
   W = svg.clientWidth; H = svg.clientHeight;
+  uniformR = computeUniformR(W, H);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   computeTargets();
   if (!NODES[0].x && !NODES[0].y) NODES.forEach(n => { n.x = n.tx; n.y = n.ty; });
@@ -801,7 +866,8 @@ resize();
 const crossingsEl = document.getElementById("crossings");
 
 function targetR(n) {
-  return (n === hovered || (n === pinned && !hovered)) ? HOVER_R : n.r;
+  if (TOUCH_MODE) return activeR();   // every bubble treated as hovered
+  return (n === hovered || (n === pinned && !hovered)) ? activeR() : n.r;
 }
 
 // smooth sigmoid surrogate of "segments e and f cross" (0..1), differentiable in all endpoints
@@ -896,10 +962,10 @@ function tick() {
     if (immovable(n)) { n.vx = 0; n.vy = 0; return; }
     n.fx += (n.tx - n.x) * 0.018;   // weak spring to radial tree slot
     n.fy += (n.ty - n.y) * 0.018;
-    if (active) {                    // make room for the grown bubble
+    if (active && !TOUCH_MODE) {     // make room for the grown bubble
       const dx = n.x - active.x, dy = n.y - active.y;
       const d = Math.hypot(dx, dy) || 0.001;
-      const minD = HOVER_R + n.rCur + GAP + 14;
+      const minD = activeR() + n.rCur + GAP + 14;
       if (d < minD * 1.8) {
         const f = (minD * 1.8 - d) / (minD * 1.8) * 3.2;
         n.fx += (dx / d) * f; n.fy += (dy / d) * f;
@@ -937,8 +1003,9 @@ function tick() {
     NODES.forEach(n => {
       if (immovable(n)) return;
       const r = n.rCur;
+      const padY = TOUCH_MODE ? 8 : 58;
       n.x = Math.max(r + 10, Math.min(W - r - 10, n.x));
-      n.y = Math.max(r + 58, Math.min(H - r - 58, n.y));
+      n.y = Math.max(r + padY, Math.min(H - r - padY, n.y));
     });
   }
 
@@ -956,21 +1023,30 @@ function tick() {
     const r = n.rCur;
     n.el.setAttribute("transform", `translate(${n.x.toFixed(2)},${n.y.toFixed(2)})`);
     n.circle.setAttribute("r", r.toFixed(2));
-    n.halo.setAttribute("r", (r + 3 + (targetR(n) === HOVER_R ? 2 : 0)).toFixed(2));
+    n.halo.setAttribute("r", (r + 3 + (targetR(n) === activeR() ? 2 : 0)).toFixed(2));
     n.halo.setAttribute("stroke-opacity", n === active ? "0.9" : (n === pinned ? "0.7" : "0.25"));
     n.halo.setAttribute("stroke-width", n === active ? "2" : "1.1");
     if (n.loraHalo) n.loraHalo.setAttribute("r", (r + 7).toFixed(2));
   });
 
-  // label inside the bubble, scaled with its growth so it never spills outside
+  // Labels inside bubbles, scaled with growth so they never spill outside.
+  // Desktop: only the hovered/pinned bubble's label. Touch/mobile: all of them.
   const focusNode = hovered || pinned;
-  if (focusNode) {
-    if (labelFor !== focusNode) { applyBubbleLabel(focusNode); labelFor = focusNode; }
-    const s = Math.max(0.05, focusNode.rCur / HOVER_R);
-    const bs = focusNode.rCur >= HOVER_R - 0.5 ? 1 : s;
-    bubbleLabel.setAttribute("transform",
-      `translate(${focusNode.x.toFixed(1)},${focusNode.y.toFixed(1)}) scale(${bs.toFixed(3)})`);
-  } else labelFor = null;
+  const R = activeR();
+  NODES.forEach(n => {
+    const obj = n.labelObj;
+    const show = TOUCH_MODE || n === focusNode;
+    obj.g.classList.toggle("visible", show);
+    if (!show) return;
+    if (obj.layoutR === null || Math.abs(obj.layoutR - R) > 0.5) {
+      applyBubbleLabel(n, obj, R);
+      obj.layoutR = R;
+    }
+    const s = Math.max(0.05, n.rCur / R);
+    const bs = n.rCur >= R - 0.5 ? 1 : s;
+    obj.g.setAttribute("transform",
+      `translate(${n.x.toFixed(1)},${n.y.toFixed(1)}) scale(${bs.toFixed(3)})`);
+  });
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

@@ -17,13 +17,14 @@ Qwen4-35B-A3B is one of the model families the community has experimented with m
 - **Solid edges** — primary base-to-derived relationships, generally from Hugging Face `base_model` metadata.
 - **Dashed edges** — additional relationships, such as a shared/related quantization lineage. These are useful context, not necessarily the primary parent. Uni-Merge's component edges are primary solid connections, drawn and treated like other primary edges.
 
-A bubble’s radius grows with the logarithm of its number of direct connections (`log(1 + degree)`), so highly connected models stand out without overwhelming the rest of the graph. Model names are hidden until you hover a bubble.
+A bubble’s radius grows with the logarithm of its number of direct connections (`log(1 + degree)`), so highly connected models stand out without overwhelming the rest of the graph. Model names are hidden until you hover a bubble; on mobile/touchscreen browsers they are always shown (see below).
 
 ## Interact
 
 - **Hover** over a bubble to smoothly grow it to a shared focus size and reveal its name and type *inside* the circle. Nearby bubbles move aside to make room.
 - **Click** a bubble to open its Hugging Face page in a new tab.
 - **Drag** a bubble to reposition it. Releasing keeps the new location as that bubble’s target position; it does **not** automatically return to its original family position.
+- **On mobile or touchscreen browsers** (detected from touch capability/mobile user agent, not screen shape), every bubble uses one shared size sized to the available graph area, laid out in family order on a grid so they fit without overlap, and every label stays visible — as if all bubbles were hovered at once. Touch labels are shortened to just the model name after `/` (no creator, type, or note text).
 
 ## Layout and untangling
 
